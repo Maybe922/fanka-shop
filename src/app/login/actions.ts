@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createAuthClient } from "@/lib/supabase/auth-server";
 import { isTurnstileEnabled, verifyTurnstile } from "@/lib/turnstile";
 import { trustedClientIp } from "@/lib/auth-email-policy";
+import { referralForLogin } from "@/lib/referrals/server";
 import { sendLoginCode } from "@/lib/auth-email";
 
 export type AuthResult = { ok: boolean; error: string | null; retryAfter?: number };
@@ -32,6 +33,7 @@ function humanize(msg: string): string {
 export async function requestOtp(
   email: string,
   turnstileToken = "",
+  inviteCode = "",
 ): Promise<AuthResult> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -47,7 +49,9 @@ export async function requestOtp(
     if (!human) return { ok: false, error: "人机验证未通过，请重试" };
   }
 
-  return sendLoginCode(parsed.data, ip);
+  try {
+    return sendLoginCode(parsed.data, ip, await referralForLogin(inviteCode));
+  } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "邀请服务暂不可用" }; }
 }
 
 // 第二步：校验 6 位验证码 → 建立买家会话（cookie 由 createAuthClient 写入）。

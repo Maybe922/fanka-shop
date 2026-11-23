@@ -1,3 +1,4 @@
+import { OrderDiscountSummary } from "@/components/coupons/OrderDiscountSummary";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -30,12 +31,12 @@ export default async function PayPage({
   const { data: order } = await supabase
     .from("orders")
     .select(
-      "id, cancelled_at, trade_order_id, status, amount_cents, pay_code, user_id, product_id, expires_at, payment_method, products(name)",
+      "id, cancelled_at, customer_disabled_at, trade_order_id, status, amount_cents, pay_code, user_id, product_id, expires_at, payment_method, products(name)",
     )
     .eq("id", id)
     .single();
 
-  if (!order) notFound();
+  if (!order || order.customer_disabled_at) notFound();
   if (order.user_id !== buyer.id) redirect("/"); // 只有本人能看自己的收银台
   if (order.status === "paid" || order.cancelled_at) redirect(`/order/${id}`); // 已付去卡密页
 
@@ -66,6 +67,8 @@ export default async function PayPage({
             className="mt-1 block text-3xl font-semibold tracking-tight"
           />
         </div>
+
+        <OrderDiscountSummary orderId={id} />
 
         <div className="mt-6">
           {usdt ? <UsdtPayPanel network={usdt.chain_id === 56 ? "BEP20" : "TRC20"} orderId={id} address={usdt.recipient} amount={amountText(usdt.amount_micros)}

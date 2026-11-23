@@ -1,3 +1,5 @@
+import {isSmsProduct} from "@/lib/sms/policy";
+import {receivedSmsIds} from "@/lib/sms/server";
 import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getBuyer } from "@/lib/supabase/auth-server";
@@ -8,13 +10,14 @@ import {
 } from "@/lib/alert";
 import type { OrderStatusPayload } from "@/lib/types";
 import { notifyFeishuPaidOrderIfNeeded } from "@/lib/paid-order-notice";
+import { rechargeEnabled, rechargeProducts, redeemedOrderIds } from "@/lib/recharge/server";
 
 export const runtime = "nodejs";
 
 const ORDER_COLS =
-  "id, cancelled_at, status, card_id, product_id, expires_at, trade_order_id, user_id, payment_method";
+  "id, cancelled_at, customer_disabled_at, status, card_id, product_id, expires_at, trade_order_id, user_id, payment_method";
 
-// GET /api/orders/:id → order status (+ card secret once paid)
+// Recharge products never expose their card secret, even while the channel is paused.
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -28,8 +31,8 @@ export async function GET(
     .eq("id", id)
     .single();
 
-  if (!order) {
-    return Response.json({ error: "订单不存在" }, { status: 404 });
+  if (!order || order.customer_disabled_at) {
+    return Response.json({ error: "订单不存在或已停用" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   }
 
   // 归属校验：有主的订单只许本人查看——卡密是真金白银，不靠「UUID 难猜」兜底。
@@ -93,16 +96,31 @@ export async function GET(
     await notifyStockOutIfNeeded(supabase, order.id, order.trade_order_id);
   }
 
+  let redeemed = false;
+  if (order.status === "paid" && order.user_id) {
+    try { redeemed = (await redeemedOrderIds(order.user_id,[order.id])).has(order.id); }
+    catch { return Response.json({error:"充值结果暂时无法读取，请稍后重试"},{status:503,headers:{"Cache-Control":"private, no-store"}}); }
+  }
+  const onsiteRecharge = redeemed || Boolean(rechargeProducts()[order.product_id]);
+  const onsiteSms=isSmsProduct(order.product_id);
+  let smsReceived=false;
+  if(onsiteSms && order.user_id && order.status === "paid") {
+    try {smsReceived=(await receivedSmsIds(order.user_id,[order.id])).has(order.id);} catch {return Response.json({error:"接码状态暂不可用"},{status:503});}
+  }
+  let delivered = false;
   let secret: string | null = null;
   if (order.status === "paid" && order.card_id) {
-    const { data: card } = await supabase
+    const { data: card, error: cardError } = await supabase
       .from("cards")
-      .select("secret")
+      .select(onsiteRecharge || onsiteSms ? "id" : "id,secret")
       .eq("id", order.card_id)
       .eq("order_id", order.id)
+      .eq("product_id", order.product_id)
       .eq("status", "sold")
       .single();
-    secret = card?.secret ?? null;
+    if (cardError || !card) return Response.json({error:"支付已确认，订单交付信息暂不可用，请稍后重试或联系客服"},{status:503,headers:{"Cache-Control":"private, no-store"}});
+    delivered = true;
+    if (!onsiteRecharge && !onsiteSms && "secret" in card) secret = card.secret as string;
   }
 
   const { data: product } = await supabase
@@ -117,6 +135,11 @@ export async function GET(
     paymentState = data?.state;
   }
   const payload: OrderStatusPayload = {
+    redeemed,
+    smsReceived,
+    deliveryMode: onsiteSms ? "sms" : onsiteRecharge ? "recharge" : "card",
+    delivered,
+    rechargeAvailable: onsiteRecharge && rechargeEnabled() && Boolean(order.user_id),
     paymentState,
     cancelledAt: order.cancelled_at ?? null,
     status: order.status,

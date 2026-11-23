@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Spinner } from "@heroui/react";
+import Link from "next/link";
+import { Alert, Button, Card, Spinner, buttonVariants } from "@heroui/react";
+import { CustomerService } from "./CustomerService";
 import { RedemptionDemo } from "./purchase-demo/RedemptionDemo";
 import { CancelOrderButton } from "./CancelOrderButton";
 import type { OrderStatusPayload } from "@/lib/types";
@@ -14,31 +16,49 @@ type Props = {
 export function OrderStatusView({ orderId, usageNotes }: Props) {
   const [data, setData] = useState<OrderStatusPayload | null>(null);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    let inFlight = false;
     let timer: ReturnType<typeof setTimeout>;
 
     async function poll() {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
         if (res.ok) {
           const payload = (await res.json()) as OrderStatusPayload;
           if (!active) return;
           setData(payload);
+          setError("");
           // 终态（已付/已过期）停止轮询
           if (payload.status === "paid" || (payload.status === "expired" && !payload.cancelledAt)) return;
+        } else {
+          const payload = await res.json();
+          if (!active) return;
+          setError(payload.error ?? "订单暂时无法查询，请稍后重试");
+          if ([401,403,404].includes(res.status)) return;
         }
       } catch {
         // transient network error — keep polling
+        if (active) setError("订单暂时无法查询，正在重试，请勿重复付款。");
+      } finally {
+        inFlight = false;
       }
       if (active) timer = setTimeout(poll, 2500);
     }
 
     poll();
+    const refresh = () => { if (document.visibilityState === "visible") { clearTimeout(timer); void poll(); } };
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
     return () => {
       active = false;
       clearTimeout(timer);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
     };
   }, [orderId]);
 
@@ -52,6 +72,8 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
     }
   }
 
+  if (error) return <Card className="p-6"><p role="alert" className="text-sm text-danger">{error}</p><div className="mt-4"><CustomerService/></div></Card>;
+
   if (!data) {
     return (
       <Card className="p-6 text-sm text-muted">正在查询订单状态…</Card>
@@ -63,7 +85,7 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
       <Card className="p-6 text-sm text-muted">
         <span className="inline-flex items-center gap-2.5">
           <Spinner size="sm" color="current" />
-          等待支付确认，完成后这里会自动显示卡密…
+          {data.deliveryMode === "sms" ? "等待支付确认，完成后即可在本站接码…" : data.deliveryMode === "recharge" ? "等待支付确认，完成后即可在本站充值…" : "等待支付确认，完成后这里会自动显示卡密…"}
         </span>
         <CancelOrderButton orderId={orderId} />
       </Card>
@@ -84,7 +106,7 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
     );
   }
 
-  if (data.stockOut || !data.secret) {
+  if (data.stockOut || !data.delivered) {
     return (
       <Alert status="warning">
         <Alert.Indicator />
@@ -96,6 +118,24 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
         </Alert.Content>
       </Alert>
     );
+  }
+
+  if (data.deliveryMode === "sms") {
+    return <Card className="border-success/30 bg-success/5 p-6">
+      <p className="text-sm font-semibold text-success">{data.smsReceived ? "已收码" : "支付成功"}</p>
+      <p className="mt-3 text-sm leading-7 text-muted">卡密已与订单关联。进入接码页获取号码，在目标平台发送短信后，返回本站查看验证码。</p>
+      <Link href={`/sms?order=${orderId}`} className={`${buttonVariants({variant:"primary"})} mt-5 w-fit`}>{data.smsReceived ? "查看验证码" : "立即接码"}</Link>
+      <p className="mt-4 text-xs text-muted">也可从顶部「接码」入口找回订单与进度。仅支持短信，不支持 WhatsApp。</p>
+    </Card>;
+  }
+  if (data.deliveryMode === "recharge") {
+    return <Card className="border-success/30 bg-success/5 p-6">
+      <p className="text-sm font-semibold text-success">{data.redeemed ? "已兑换" : "支付成功"}</p>
+      <p className="mt-3 text-sm leading-7 text-muted">{data.redeemed ? "本订单已充值成功，可查看充值账号和处理结果。" : "订单已准备好，点击下方按钮，确认要充值的 ChatGPT 账号后即可提交。"}</p>
+      <Link href={`/recharge?order=${orderId}`} className={`${buttonVariants({variant:data.redeemed?"secondary":"primary"})} mt-5 w-fit`}>{data.redeemed ? "查看充值结果" : "立即充值"}</Link>
+      {!data.rechargeAvailable && !data.redeemed && <p className="mt-3 text-xs leading-6 text-muted">充值通道暂不可用或订单尚未关联购买账号，请稍后再试或联系客服。</p>}
+      <div className="mt-4 flex items-center gap-3 text-xs text-muted"><span>{data.redeemed ? "此订单已完成兑换，不能重复充值。" : "已经充值的订单可进入查看结果，请勿重复兑换。"}</span><CustomerService/></div>
+    </Card>;
   }
 
   return (

@@ -41,6 +41,8 @@ export interface AdminCard {
 }
 
 export interface AdminOrder {
+  customer_disabled_at?: string | null;
+  customer_disabled_reason?: string | null;
   cancelled_at?: string | null;
   id: string;
   product_id: string;
@@ -56,6 +58,11 @@ export interface AdminOrder {
 }
 
 export interface OrderStatusPayload {
+  redeemed: boolean;
+  deliveryMode: "card" | "recharge" | "sms";
+  smsReceived?: boolean;
+  delivered: boolean;
+  rechargeAvailable: boolean;
   cancelledAt?: string | null;
   paymentState?: "watching" | "paid" | "expired" | "review";
   status: OrderState;

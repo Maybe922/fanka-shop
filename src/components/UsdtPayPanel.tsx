@@ -95,7 +95,7 @@ export function UsdtPayPanel({ network, orderId, address, amount, rate, qrDataUr
           {authRequired ? <DetailIcon kind="shield" /> : <Spinner size="sm" color="current" />}
           <span>{authRequired ? "请登录后查看到账结果" : connectionError ? "连接暂时中断，正在重试" : expired ? "已转账？请耐心等待核验" : "转账后请耐心等待"}</span>
         </div>
-        <p className="mt-2 text-xs leading-6 text-muted">{authRequired ? "登录状态已失效。后台会继续核验到账，请勿重复付款。" : connectionError ? "后台会继续核验到账，连接恢复后页面会自动更新。请勿重复付款。" : expired ? "如已在有效期内转账，系统会继续核验。请勿重复付款，异常情况请联系客服。" : "链上确认到账后自动发卡，页面会自动更新，无需刷新或重复付款。"}</p>
+        <p className="mt-2 text-xs leading-6 text-muted">{authRequired ? "登录状态已失效。后台会继续核验到账，请勿重复付款。" : connectionError ? "后台会继续核验到账，连接恢复后页面会自动更新。请勿重复付款。" : expired ? "如已在有效期内转账，系统会继续核验。请勿重复付款，异常情况请联系客服。" : "链上到账确认后自动进入订单详情，请按订单页面指引继续操作，无需刷新或重复付款。"}</p>
         {authRequired && <Link href={`/login?next=${encodeURIComponent(`/order/${orderId}`)}`} className="mt-2 inline-block text-xs font-medium text-accent">重新登录查看订单 →</Link>}
       </div>}
       <Link href={`/order/${orderId}`} className="mt-4 block text-center text-sm text-accent">查看订单 →</Link>

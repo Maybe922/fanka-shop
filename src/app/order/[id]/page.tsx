@@ -1,7 +1,10 @@
+import { OrderDiscountSummary } from "@/components/coupons/OrderDiscountSummary";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { OrderStatusView } from "@/components/OrderStatusView";
 import { createServiceClient } from "@/lib/supabase/server";
+import { rechargeProducts } from "@/lib/recharge/server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +19,15 @@ export default async function OrderPage({
   const supabase = createServiceClient();
   const { data: order } = await supabase
     .from("orders")
-    .select("trade_order_id, product_id")
+    .select("trade_order_id, product_id, customer_disabled_at")
     .eq("id", id)
     .single();
+  if (order?.customer_disabled_at) notFound();
   const orderNo = order?.trade_order_id ?? id;
 
   // 该商品的使用说明（后台可编辑）。字段未建好时容错为 null，不影响页面。
   let usageNotes: string | null = null;
-  if (order?.product_id) {
+  if (order?.product_id && !rechargeProducts()[order.product_id]) {
     const { data: product } = await supabase
       .from("products")
       .select("usage_notes")
@@ -40,6 +44,8 @@ export default async function OrderPage({
         <section className="mx-auto max-w-2xl px-5 py-16">
           <h1 className="text-2xl font-semibold tracking-tight">订单详情</h1>
           <p className="mt-1.5 font-mono text-xs text-muted">订单号 {orderNo}</p>
+
+          <OrderDiscountSummary orderId={id} />
 
           <div className="mt-8">
             <OrderStatusView orderId={id} usageNotes={usageNotes} />

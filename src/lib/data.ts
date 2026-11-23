@@ -131,20 +131,22 @@ export async function getPaidOrderStats(): Promise<{
 export async function getOrdersPage(
   page = 1,
   pageSize = 20,
+  orderQuery = "",
 ): Promise<{ orders: AdminOrder[]; total: number }> {
   const supabase = createServiceClient();
   const safePage = Math.max(1, Math.floor(page));
   const from = (safePage - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  const { data, error, count } = await supabase
+  let query = supabase
     .from("orders")
     .select(
-      "id, product_id, trade_order_id, amount_cents, status, cancelled_at, card_id, email, contact, paid_at, created_at, products(name), cards(secret)",
+      "id, product_id, trade_order_id, amount_cents, status, cancelled_at, customer_disabled_at, customer_disabled_reason, card_id, email, contact, paid_at, created_at, products(name), cards!orders_card_id_fkey(secret)",
       { count: "exact" },
     )
-    .order("created_at", { ascending: false })
-    .range(from, to);
+    ;
+  if (orderQuery.trim()) query = query.eq("trade_order_id", orderQuery.trim());
+  const { data, error, count } = await query.order("created_at", { ascending: false }).range(from, to);
   if (error) throw new Error(error.message);
 
   const orders = (data ?? []).map((row) => {
@@ -164,6 +166,8 @@ export async function getOrdersPage(
       amount_cents: row.amount_cents,
       status: row.status,
       cancelled_at: row.cancelled_at,
+      customer_disabled_at: row.customer_disabled_at,
+      customer_disabled_reason: row.customer_disabled_reason,
       card_id: row.card_id,
       card_secret: cardSecret,
       contact: row.email ?? row.contact ?? null,
@@ -184,6 +188,7 @@ export async function getMyOrders(userId: string): Promise<AdminOrder[]> {
       "id, product_id, trade_order_id, amount_cents, status, cancelled_at, card_id, paid_at, created_at, products(name)",
     )
     .eq("user_id", userId)
+    .is("customer_disabled_at", null)
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) throw new Error(error.message);

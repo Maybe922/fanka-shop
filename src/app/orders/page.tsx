@@ -1,3 +1,5 @@
+import {isSmsProduct} from "@/lib/sms/policy";
+import {receivedSmsIds} from "@/lib/sms/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card, Chip, buttonVariants } from "@heroui/react";
@@ -6,6 +8,7 @@ import { getBuyer } from "@/lib/supabase/auth-server";
 import { getMyOrders, expireStaleOrders } from "@/lib/data";
 import { Price } from "@/components/Price";
 import type { AdminOrder } from "@/lib/types";
+import { rechargeProducts, redeemedOrderIds } from "@/lib/recharge/server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +23,9 @@ export default async function OrdersPage() {
   // 先回收超时订单，保证状态最新。
   await expireStaleOrders();
   const orders = await getMyOrders(buyer.id);
+  const smsReceived = await receivedSmsIds(buyer.id,orders.filter(o=>isSmsProduct(o.product_id)).map(o=>o.id));
+  const rechargeMapping = rechargeProducts();
+  const redeemed = await redeemedOrderIds(buyer.id,orders.filter(o => o.status === "paid").map(o => o.id));
 
   return (
     <main className="flex-1">
@@ -27,7 +33,7 @@ export default async function OrdersPage() {
       <div className="mx-auto max-w-3xl px-5 py-12">
         <h1 className="text-2xl font-semibold tracking-tight">订单中心</h1>
         <p className="mt-1.5 text-sm text-muted">
-          {buyer.email} 的全部订单，可继续支付、查看卡密或重新下单。
+          {buyer.email} 的全部订单，可继续支付、充值或查看交付结果。
         </p>
 
         {orders.length === 0 ? (
@@ -43,7 +49,7 @@ export default async function OrdersPage() {
         ) : (
           <ul className="mt-8 space-y-3">
             {orders.map((o) => (
-              <OrderRow key={o.id} order={o} />
+              <OrderRow key={o.id} order={o} smsReceived={smsReceived.has(o.id)} onsiteRecharge={Boolean(rechargeMapping[o.product_id])} redeemed={redeemed.has(o.id)} />
             ))}
           </ul>
         )}
@@ -59,7 +65,9 @@ export default async function OrdersPage() {
   );
 }
 
-function StatusChip({ order }: { order: AdminOrder }) {
+function StatusChip({ order, redeemed, smsReceived }: { order: AdminOrder; redeemed:boolean; smsReceived:boolean }) {
+  if(smsReceived) return <Chip size="sm" variant="soft" color="success">已收码</Chip>;
+  if (order.status === "paid" && redeemed) return <Chip size="sm" variant="soft" color="success">已兑换</Chip>;
   if (order.status === "pending") {
     return (
       <Chip size="sm" variant="soft" color="warning">
@@ -88,7 +96,8 @@ function StatusChip({ order }: { order: AdminOrder }) {
   );
 }
 
-function OrderAction({ order }: { order: AdminOrder }) {
+function OrderAction({ order, onsiteRecharge, redeemed, smsReceived }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean }) {
+  if (order.status === "paid" && redeemed) return <Link href={`/recharge?order=${order.id}`} className={`${buttonVariants({variant:"secondary",size:"sm"})} shrink-0`}>查看充值结果</Link>;
   if (order.status === "pending") {
     return (
       <Link
@@ -109,17 +118,19 @@ function OrderAction({ order }: { order: AdminOrder }) {
       </Link>
     );
   }
+  if (isSmsProduct(order.product_id) && order.card_id) return <Link href={`/sms?order=${order.id}`} className={`${buttonVariants({variant:"primary",size:"sm"})} shrink-0`}>{smsReceived?"查看验证码":"立即接码"}</Link>;
+  if (onsiteRecharge && order.card_id) return <Link href={`/recharge?order=${order.id}`} className={`${buttonVariants({variant:"primary",size:"sm"})} shrink-0`}>立即充值</Link>;
   return (
     <Link
       href={`/order/${order.id}`}
       className={`${buttonVariants({ variant: "secondary", size: "sm" })} shrink-0`}
     >
-      查看卡密
+      {order.card_id ? "查看卡密" : "查看订单"}
     </Link>
   );
 }
 
-function OrderRow({ order }: { order: AdminOrder }) {
+function OrderRow({ order, onsiteRecharge, redeemed, smsReceived }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean }) {
   return (
     <li>
       <Card className="flex flex-row items-center justify-between gap-4 p-4">
@@ -128,7 +139,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
             <span className="truncate text-sm font-semibold">
               {order.product_name ?? "—"}
             </span>
-            <StatusChip order={order} />
+            <StatusChip smsReceived={smsReceived} order={order} redeemed={redeemed} />
           </div>
           <p className="mt-1.5 text-xs text-muted">
             <Price cents={order.amount_cents} />
@@ -139,7 +150,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
             订单号 {order.trade_order_id}
           </p>
         </div>
-        <OrderAction order={order} />
+        <OrderAction smsReceived={smsReceived} order={order} onsiteRecharge={onsiteRecharge} redeemed={redeemed} />
       </Card>
     </li>
   );

@@ -7,6 +7,8 @@ import { prepareUsdtQuote, usdtEnabled } from "@/lib/bep20/server";
 import { prepareTrc20Quote, trc20Enabled } from "@/lib/trc20/server";
 import { ORDER_LIMIT_ERRORS, reserveOrder } from "@/lib/reserve-order";
 
+import { couponCode, COUPON_ERRORS } from "@/lib/coupons/policy";
+
 export const runtime = "nodejs";
 
 // 每个买家同时最多挂这么多笔未支付订单。每笔会预占 1 张卡 20 分钟，
@@ -34,10 +36,20 @@ export async function POST(req: Request) {
 
   let productId: string;
   let paymentMethod: string;
+  let code: string | undefined;
+  let expectedAmountCents: number | undefined;
   try {
-    const body = (await req.json()) as { productId?: string; paymentMethod?: string };
+    const body = (await req.json()) as { productId?: string; paymentMethod?: string; couponCode?: unknown; expectedAmountCents?: unknown };
     productId = String(body.productId ?? "");
     paymentMethod = body.paymentMethod ?? "wechat";
+    if (body.couponCode !== undefined) {
+      const parsed = couponCode.safeParse(body.couponCode);
+      if (!parsed.success || !Number.isSafeInteger(body.expectedAmountCents) || Number(body.expectedAmountCents) < 1) {
+        return Response.json({ error: "请先应用有效的优惠码" }, { status: 400 });
+      }
+      code = parsed.data;
+      expectedAmountCents = body.expectedAmountCents as number;
+    }
   } catch {
     return Response.json({ error: "请求格式错误" }, { status: 400 });
   }
@@ -120,22 +132,30 @@ export async function POST(req: Request) {
   const tradeOrderId = `FK${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
   const expiresAt = new Date(Date.now() + 20 * 60 * 1000).toISOString(); // 20 分钟
 
+  const couponParams = {
+    p_code: code, p_product_id: productId, p_expected_amount_cents: expectedAmountCents,
+    p_trade_order_id: tradeOrderId, p_user_id: buyer.id, p_email: buyer.email ?? null,
+    p_ip: ip, p_payment_method: paymentMethod,
+  };
   if (paymentMethod === "usdt_bep20" || paymentMethod === "usdt_trc20") {
     const tron = paymentMethod === "usdt_trc20";
     if (!(tron ? trc20Enabled() : usdtEnabled())) return Response.json({ error: "USDT 支付暂未开放，请使用微信支付" }, { status: 503 });
     try {
       const quote = await (tron ? prepareTrc20Quote() : prepareUsdtQuote());
-      const { data: orderId, error } = await supabase.rpc(tron ? "create_usdt_trc20_order" : "create_usdt_order", {
-        p_product_id: productId, p_trade_order_id: tradeOrderId, p_amount_cents: product.price_cents,
+      const { data: reservation, error } = await supabase.rpc(code ? "create_coupon_order" : tron ? "create_usdt_trc20_order" : "create_usdt_order", {
+        p_product_id: productId, p_trade_order_id: tradeOrderId, ...(code ? {} : { p_amount_cents: product.price_cents }),
         p_user_id: buyer.id, p_email: buyer.email ?? null, p_ip: ip,
         p_recipient: quote.recipient, p_rate_cny: quote.rate, p_rate_fetched_at: quote.fetchedAt,
         p_start_block: quote.startBlock,
+        ...(code ? couponParams : {}),
       });
       if (error) {
+        if (COUPON_ERRORS[error.message]) return Response.json({ error: COUPON_ERRORS[error.message] }, { status: 409 });
         const limitError = ORDER_LIMIT_ERRORS[error.message];
         if (limitError) return Response.json({ error: limitError }, { status: 429 });
         throw new Error("USDT reservation failed");
       }
+      const orderId = code ? reservation?.orderId : reservation;
       if (!orderId) return Response.json({ error: "该商品暂时缺货" }, { status: 409 });
       return Response.json({ orderId });
     } catch {
@@ -145,7 +165,7 @@ export async function POST(req: Request) {
   }
 
   // 原子下单 + 预占 1 张卡（库存随之 -1）。无卡返回 null → 缺货。
-  const { data: orderId, error: reserveErr } = await reserveOrder(
+  const reservation = code ? await supabase.rpc("create_coupon_order", couponParams) : await reserveOrder(
     supabase,
     {
       p_product_id: productId,
@@ -158,7 +178,12 @@ export async function POST(req: Request) {
     ip,
   );
 
+  const reserveErr = reservation.error;
+  const orderId = code ? reservation.data?.orderId : reservation.data;
+  const amountCents = code ? reservation.data?.amountCents : product.price_cents;
+
   if (reserveErr) {
+    if (COUPON_ERRORS[reserveErr.message]) return Response.json({ error: COUPON_ERRORS[reserveErr.message] }, { status: 409 });
     const limitError = ORDER_LIMIT_ERRORS[reserveErr.message];
     if (limitError) {
       return Response.json({ error: limitError }, { status: 429 });
@@ -177,13 +202,20 @@ export async function POST(req: Request) {
 
   const siteUrl = publicEnv.siteUrl || new URL(req.url).origin;
 
-  const result = await createXunhuOrder({
+  let result;
+  try {
+    result = await createXunhuOrder({
     tradeOrderId,
-    totalFeeYuan: centsToYuanString(product.price_cents),
+    totalFeeYuan: centsToYuanString(amountCents),
     title: product.name,
     notifyUrl: `${siteUrl}/api/notify`,
     returnUrl: `${siteUrl}/order/${orderId}`,
-  });
+    });
+  } catch {
+    // A timeout may already have created a gateway payment. Keep this pending order
+    // for callback reconciliation / normal expiry rather than deleting its identity.
+    return Response.json({ error: "支付响应超时，请在我的订单中查看或稍后重试" }, { status: 502 });
+  }
 
   if (!result.payUrl) {
     console.error("[orders] 虎皮椒下单失败", result.raw);

@@ -17,9 +17,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   const db = createServiceClient();
   const { data: order, error } = await db.from("orders")
-    .select("id, user_id, status, cancelled_at, payment_method, trade_order_id")
+    .select("id, user_id, status, customer_disabled_at, cancelled_at, payment_method, trade_order_id")
     .eq("id", id).eq("user_id", buyer.id).single();
-  if (error || !order) return Response.json({ error: "订单不存在或无权操作" }, { status: 404 });
+  if (error || !order || order.customer_disabled_at) return Response.json({ error: "订单不存在或无权操作" }, { status: 404 });
   if (order.status === "paid") return Response.json({ status: "paid", error: "订单已付款，不能取消" }, { status: 409 });
   // 微信查单失败时不将未知结果当作未付款。
   if (order.status === "pending" && order.payment_method === "wechat") {

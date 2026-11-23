@@ -1,6 +1,12 @@
 import { PurchaseDemo } from "@/components/purchase-demo/PurchaseDemo";
 
-export function CheckoutInfo({ contactOnly = false, usdtAvailable = false, trc20Available = false }: { contactOnly?: boolean; usdtAvailable?: boolean; trc20Available?: boolean }) {
+export function CheckoutInfo({ onsiteSms = false, contactOnly = false, onsiteRecharge = false, usdtAvailable = false, trc20Available = false }: { onsiteSms?: boolean; contactOnly?: boolean; onsiteRecharge?: boolean; usdtAvailable?: boolean; trc20Available?: boolean }) {
+  if(onsiteSms) return <div className="space-y-5 text-sm leading-7">
+    <div className="flex flex-wrap gap-5 border-y border-border py-4"><strong className="text-accent">付款后本站接码</strong><span>美国 +1 · 仅支持 SMS</span></div>
+    <section className="rounded-2xl border border-border bg-surface p-5"><h2 className="font-semibold">购买须知</h2><p className="mt-3">每份一张接码卡密，付款后自动与订单绑定。点击「立即接码」获取号码，前往目标平台发送短信，再回本站查看验证码。</p><p className="mt-3">收到新验证码扣 1 次；具体可用次数以卡密额度为准。未收码时，可按通道提示换号或停止等待。换号有冷却时间和号码供应限制。</p><p className="mt-3 font-medium">不支持 WhatsApp。请在购买前确认目标平台可选择短信 / SMS。</p></section>
+    <section className="rounded-2xl border border-border bg-surface p-5"><h2 className="font-semibold">使用与售后</h2><p className="mt-3">号码为共享接码资源，不是长期独占手机号。请勿作为重要账号的长期找回号码。收到短信不保证目标平台一定验证通过。</p><p className="mt-3">未收到短信可按规则换号；遇到卡密无效、额度或交付异常，请保留订单号联系客服核对。此商品不适用订阅商品的 30 天质保。</p><p className="mt-3 text-muted">订单绑定下单邮箱。稍后可从导航栏「接码」或「我的订单」继续。暂不支持开具发票。</p></section>
+    <ol className="grid grid-cols-3 gap-3 rounded-2xl bg-surface-secondary/60 p-5">{['完成付款','取号发送短信','回本站查看验证码'].map((s,i)=><li key={s}><span className="mr-2 text-accent">0{i+1}</span>{s}</li>)}</ol>
+  </div>;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-border py-4 text-sm">
@@ -11,7 +17,7 @@ export function CheckoutInfo({ contactOnly = false, usdtAvailable = false, trc20
           </svg>
           30 天订阅质保
         </span>
-        <span className="text-muted">{contactOnly ? "人工客服交付" : "付款后自动发卡"}</span>
+        <span className="text-muted">{contactOnly ? "人工客服交付" : onsiteRecharge ? "付款后本站充值" : "付款后按交付说明使用"}</span>
         <span className="text-muted">不支持开具发票</span>
       </div>
 
@@ -23,9 +29,10 @@ export function CheckoutInfo({ contactOnly = false, usdtAvailable = false, trc20
               <p>请先联系客服确认套餐、充值方式和交付安排，再完成购买。</p>
             ) : (
               <>
-                <p>{(usdtAvailable || trc20Available) ? "支持微信扫码与 USDT 支付。" : "支持微信扫码支付。"}确认到账后自动发卡，可在订单详情页查看卡密与使用说明。</p>
+                <p>{(usdtAvailable || trc20Available) ? "支持微信扫码与 USDT 支付。" : "支持微信扫码支付。"}{onsiteRecharge ? "付款确认后，点击订单详情页的「立即充值」，核对 ChatGPT 账号后在本站完成充值。" : "付款确认后，请在订单详情页查看交付内容与使用说明。"}</p>
                 <p><strong className="font-semibold">卡密一经发出不支持退款。</strong>请在下单前确认商品与充值方式。</p>
-                <p className="text-muted">订单与卡密绑定下单时的登录邮箱，请确认邮箱正确。后续可使用同一邮箱登录，在「我的订单」中找回。</p>
+                <p className="text-muted">{onsiteRecharge ? "付款后，卡密由系统与订单关联，无需查看或复制。使用下单时的邮箱登录，即可从「我的订单」进入充值。" : "订单绑定下单时的登录邮箱，请确认邮箱正确。后续可使用同一邮箱登录，在「我的订单」中查看交付内容。"}</p>
+                {onsiteRecharge && <p className="text-muted">超过 7 天未兑换的订单，也可从历史订单充值。充值成功后显示「已兑换」，点击「查看充值结果」可查看账号和处理结果。</p>}
               </>
             )}
             <p className="text-muted">下单前请确认商品和充值方式；有疑问可通过右上角「客服」咨询。</p>
@@ -54,13 +61,13 @@ export function CheckoutInfo({ contactOnly = false, usdtAvailable = false, trc20
 
       <div className="rounded-2xl bg-surface-secondary/60 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-medium text-muted">{contactOnly ? "购买流程" : "三步完成购买"}</h2>
-          {!contactOnly && <PurchaseDemo compact />}
+          <h2 className="text-xs font-medium text-muted">{contactOnly ? "购买流程" : onsiteRecharge ? "购买与充值流程" : "三步完成购买"}</h2>
+          {!contactOnly && <PurchaseDemo compact compactLabel="看完整教程" />}
         </div>
         <ol className="grid grid-cols-3 gap-3">
           {(contactOnly
             ? ["联系客服", "确认套餐", "安排交付"]
-            : [(usdtAvailable || trc20Available) ? "选择方式付款" : "微信扫码付款", "订单页取卡密", "按指引充值"]
+            : onsiteRecharge ? ["完成付款", "点击立即充值", "确认账号充值"] : [(usdtAvailable || trc20Available) ? "选择方式付款" : "微信扫码付款", "查看交付内容", "按说明使用"]
           ).map((step, index) => (
             <li key={step} className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border bg-background font-mono text-xs text-accent">{index + 1}</span>

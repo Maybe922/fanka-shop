@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Alert,
+  Accordion,
   Button,
   Input,
   InputOTP,
@@ -30,6 +31,7 @@ export function LoginForm() {
 
   const [phase, setPhase] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export function LoginForm() {
   function send() {
     setError(null);
     startTransition(async () => {
-      const res = await requestOtp(email, captchaToken ?? "");
+      const res = await requestOtp(email, captchaToken ?? "", inviteCode);
       if (res.retryAfter) setCooldown(res.retryAfter);
       if (!res.ok) {
         setError(res.error);
@@ -122,6 +124,17 @@ export function LoginForm() {
             <Input placeholder="you@example.com" />
           </TextField>
 
+          <Accordion className="text-xs text-muted">
+            <Accordion.Item id="invite">
+              <Accordion.Heading><Accordion.Trigger className="py-2 text-xs font-normal">有邀请码？（选填）<Accordion.Indicator /></Accordion.Trigger></Accordion.Heading>
+              <Accordion.Panel><Accordion.Body className="pb-2">
+                <TextField value={inviteCode} onChange={setInviteCode} maxLength={24} autoComplete="off">
+                  <Label>邀请码（选填）</Label><Input placeholder="输入邀请码" />
+                </TextField>
+                <p className="mt-2 leading-5">仅新用户首次验证时有效；已有有效邀请链接来源会优先保留。不填也可正常登录。</p>
+              </Accordion.Body></Accordion.Panel>
+            </Accordion.Item>
+          </Accordion>
           {captchaRequired && (
             <TurnstileWidget
               key={captchaNonce}

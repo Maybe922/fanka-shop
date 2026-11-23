@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Modal } from "@heroui/react";
+import { ArrowUpRight } from "lucide-react";
 import { site } from "@/lib/site";
 import { WechatCopyButton } from "@/components/WechatCopyButton";
 
@@ -9,6 +10,7 @@ const { telegram, telegramUrl, wechat, wechatQrUrl } = site.support;
 type Props = {
   /** 结账页用大号通栏按钮；商品卡用默认尺寸。 */
   fullWidth?: boolean;
+  compact?: boolean;
   label?: string;
 };
 
@@ -16,20 +18,21 @@ type Props = {
  * 客服定制商品的「联系购买」按钮：原地弹出微信二维码弹窗，
  * 附微信号一键复制与 Telegram 兜底，不跳离当前页面。
  */
-export function ContactBuyButton({ fullWidth = false, label = "联系购买" }: Props) {
+export function ContactBuyButton({ fullWidth = false, compact = false, label = "联系购买" }: Props) {
   return (
     <Modal>
       <Button
-        variant="primary"
+        variant={compact ? "secondary" : "primary"}
         fullWidth={fullWidth}
-        size={fullWidth ? "lg" : "md"}
+        size={fullWidth && !compact ? "lg" : "md"}
       >
         {label}
+        <ArrowUpRight size={16} aria-hidden="true" />
       </Button>
       <Modal.Backdrop>
         <Modal.Container size="sm" placement="center">
           <Modal.Dialog>
-            <Modal.CloseTrigger />
+            <Modal.CloseTrigger aria-label="关闭" />
             <Modal.Header>
               <Modal.Heading>添加微信购买</Modal.Heading>
               <p className="mt-1 text-xs text-muted">

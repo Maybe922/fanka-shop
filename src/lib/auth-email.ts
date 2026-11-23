@@ -3,9 +3,11 @@ import nodemailer from "nodemailer";
 import { createServiceClient } from "@/lib/supabase/server";
 import { emailQuotaIdentity, ipQuotaIdentity, quotaKey, quotaMessage, type EmailQuota } from "@/lib/auth-email-policy";
 
+import type { ReferralSource } from "@/lib/referrals/policy";
+
 export type SendCodeResult = { ok: boolean; error: string | null; retryAfter?: number };
 
-export async function sendLoginCode(email: string, ip: string): Promise<SendCodeResult> {
+export async function sendLoginCode(email: string, ip: string, source: ReferralSource | null = null): Promise<SendCodeResult> {
   try {
     const ipIdentity = ipQuotaIdentity(ip);
     if (!ipIdentity || !process.env.BREVO_SMTP_PASSWORD || !process.env.BREVO_SMTP_USER) throw new Error("Sender not configured");
@@ -23,6 +25,10 @@ export async function sendLoginCode(email: string, ip: string): Promise<SendCode
     const generated = await supabase.auth.admin.generateLink({ type: "magiclink", email });
     const code = generated.data?.properties?.email_otp;
     if (generated.error || !code || !/^\d{6}$/.test(code)) throw new Error("Code generation failed");
+    if (source && generated.data.user && !generated.data.user.email_confirmed_at) {
+      const staged = await supabase.rpc("referral_stage", { p_user: generated.data.user.id, p_code: source.code, p_expires: new Date(source.expires).toISOString() });
+      if (staged.error) throw new Error("Referral staging unavailable");
+    }
     const transport = nodemailer.createTransport({
       host: "smtp-relay.brevo.com", port: 587, secure: false, requireTLS: true,
       auth: { user: process.env.BREVO_SMTP_USER, pass: process.env.BREVO_SMTP_PASSWORD },

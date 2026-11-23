@@ -7,6 +7,7 @@ import { isAdminEmail } from "@/lib/admin-auth";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { addUniqueCards } from "@/lib/card-stock";
+import { parseStockImport } from "@/lib/stock-import";
 import { yuanToCents } from "@/lib/money";
 
 // 后台写操作守卫：未登录跳登录页，已登录但非管理员跳首页。
@@ -53,7 +54,7 @@ export async function createProduct(formData: FormData): Promise<void> {
     contactOnly: formData.get("contactOnly") === "on",
   });
   if (!parsed.success) {
-    redirect("/admin?error=" + encodeURIComponent(parsed.error.issues[0].message));
+    redirect("/admin?tab=inventory&error=" + encodeURIComponent(parsed.error.issues[0].message));
   }
   const { name, description, usageNotes, imageUrl, priceYuan, sortOrder, contactOnly } =
     parsed.data;
@@ -68,10 +69,10 @@ export async function createProduct(formData: FormData): Promise<void> {
     sort_order: sortOrder,
     contact_only: contactOnly,
   });
-  if (error) redirect("/admin?error=" + encodeURIComponent(error.message));
+  if (error) redirect("/admin?tab=inventory&error=" + encodeURIComponent(error.message));
 
   refreshAdmin();
-  redirect("/admin");
+  redirect("/admin?tab=inventory");
 }
 
 const updateSchema = productSchema.extend({
@@ -93,7 +94,7 @@ export async function updateProduct(formData: FormData): Promise<void> {
     contactOnly: formData.get("contactOnly") === "on",
   });
   if (!parsed.success) {
-    redirect("/admin?error=" + encodeURIComponent(parsed.error.issues[0].message));
+    redirect("/admin?tab=inventory&error=" + encodeURIComponent(parsed.error.issues[0].message));
   }
   const {
     id,
@@ -121,23 +122,23 @@ export async function updateProduct(formData: FormData): Promise<void> {
       contact_only: contactOnly,
     })
     .eq("id", id);
-  if (error) redirect("/admin?error=" + encodeURIComponent(error.message));
+  if (error) redirect("/admin?tab=inventory&error=" + encodeURIComponent(error.message));
 
   refreshAdmin();
-  redirect("/admin");
+  redirect(`/admin?tab=inventory&product=${id}`);
 }
 
 export async function deleteProduct(formData: FormData): Promise<void> {
   await assertAdmin();
   const id = z.string().uuid().safeParse(formData.get("id"));
-  if (!id.success) redirect("/admin?error=参数错误");
+  if (!id.success) redirect("/admin?tab=inventory&error=参数错误");
 
   const supabase = createServiceClient();
   const { error } = await supabase.from("products").delete().eq("id", id.data);
-  if (error) redirect("/admin?error=" + encodeURIComponent(error.message));
+  if (error) redirect("/admin?tab=inventory&error=" + encodeURIComponent(error.message));
 
   refreshAdmin();
-  redirect("/admin");
+  redirect("/admin?tab=inventory");
 }
 
 // ── Cards (进货) ──────────────────────────────────────────────
@@ -155,6 +156,9 @@ export async function addCards(
   formData: FormData,
 ): Promise<CardActionState> {
   await assertAdmin();
+  if (formData.get("confirmImport") !== "yes") {
+    return { ok: false, message: "请先核对进货，再点击确认入库" };
+  }
   const parsed = addCardsSchema.safeParse({
     productId: formData.get("productId"),
     secrets: formData.get("secrets"),
@@ -163,15 +167,9 @@ export async function addCards(
     return { ok: false, message: parsed.error.issues[0].message };
   }
 
-  // One 卡密 per line; trim, drop blanks and duplicates.
-  const lines = Array.from(
-    new Set(
-      parsed.data.secrets
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  );
+  const batch = parseStockImport(parsed.data.secrets);
+  if (batch.error) return { ok: false, message: batch.error };
+  const lines = batch.secrets;
   if (lines.length === 0) return { ok: false, message: "没有有效的卡密" };
 
   const supabase = createServiceClient();

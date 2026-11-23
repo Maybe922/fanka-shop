@@ -1,3 +1,4 @@
+import {isSmsProduct} from "@/lib/sms/policy";
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { Card } from "@heroui/react";
@@ -11,6 +12,7 @@ import { Price } from "@/components/Price";
 import { usdtEnabled } from "@/lib/bep20/server";
 import { trc20Enabled } from "@/lib/trc20/server";
 import { expireStaleOrders } from "@/lib/data";
+import { rechargeProducts } from "@/lib/recharge/server";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,8 @@ export default async function CheckoutPage({
     );
   }
 
+  const onsiteRecharge = !product.contact_only && Boolean(rechargeProducts()[product.id]);
+
   await expireStaleOrders();
   const { count } = await supabase
     .from("cards")
@@ -84,7 +88,7 @@ export default async function CheckoutPage({
         <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* 两列共用同一行起点，标题换行时仍保持顶部对齐。 */}
           <section aria-label="商品购买说明">
-            <CheckoutInfo contactOnly={product.contact_only} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
+            <CheckoutInfo onsiteSms={isSmsProduct(product.id)} onsiteRecharge={onsiteRecharge} contactOnly={product.contact_only} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
           </section>
 
           {/* 右：订单信息 */}
@@ -100,7 +104,7 @@ export default async function CheckoutPage({
                   <div className="mt-6"><ContactBuyButton fullWidth label="联系客服购买" /></div>
                 </>
               ) : (
-                <CheckoutOrderButton productId={product.id} priceCents={product.price_cents} soldOut={soldOut} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
+                <CheckoutOrderButton onsiteRecharge={onsiteRecharge} key={product.id} productId={product.id} priceCents={product.price_cents} soldOut={soldOut} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
               )}
             </div>
           </Card>

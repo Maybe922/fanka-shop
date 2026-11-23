@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { ChatLauncher } from "@/components/ChatLauncher";
+import { SITE_URL, HOME_TITLE, HOME_DESCRIPTION } from "@/lib/seo";
+import { Suspense } from "react";
+import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -15,8 +19,9 @@ const plexMono = IBM_Plex_Mono({
 const isTestEnv = process.env.VERCEL === "1";
 
 export const metadata: Metadata = {
-  title: "双吉AI · 付款后秒发卡密",
-  description: "双吉AI — 选好商品、扫码支付，卡密数秒自动送达。",
+  metadataBase: new URL(SITE_URL),
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
   ...(isTestEnv ? { robots: { index: false, follow: false } } : {}),
 };
 
@@ -38,7 +43,9 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col">
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <Suspense fallback={null}><VisitTracker /></Suspense>
         {children}
+        <ChatLauncher />
       </body>
     </html>
   );

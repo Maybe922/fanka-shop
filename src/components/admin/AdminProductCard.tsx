@@ -1,91 +1,41 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Button,
-  Card,
-  Input,
-  Label,
-  Switch,
-  TextArea,
-  TextField,
-} from "@heroui/react";
+import { useState, useCallback } from "react";
+import { Button, Input, Label, Switch, TextArea, TextField } from "@heroui/react";
 import { updateProduct, deleteProduct } from "@/app/admin/actions";
 import { centsToYuanString } from "@/lib/money";
 import type { ProductWithStock, AdminCard } from "@/lib/types";
 import { CardRow } from "./CardRow";
 import { StockForm } from "./StockForm";
 
-function Chevron({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="m9 6 6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-export function AdminProductCard({
-  product,
-  cards,
-}: {
-  product: ProductWithStock;
-  cards: AdminCard[];
+export function AdminProductCard({ product, cards, onBusyChange }: {
+  product: ProductWithStock; cards: AdminCard[]; onBusyChange: (busy: boolean) => void;
 }) {
-  // 默认收起：后台商品多时保持清爽，点头部展开编辑。
-  const [open, setOpen] = useState(false);
-
-  // 已售卡密移到「最近订单」展示/换货，这里只管未售 + 占用中的可用库存。
-  const manageable = cards.filter((c) => c.status !== "sold");
-
-  return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex flex-1 items-start gap-2 text-left"
-        >
-          <Chevron
-            className={`mt-0.5 h-4 w-4 shrink-0 text-muted transition-transform ${
-              open ? "rotate-90" : ""
-            }`}
-          />
-          <span>
-            <span className="block text-sm font-semibold">{product.name}</span>
-            <span className="mt-1 block text-xs text-muted">
-              库存{" "}
-              <span className="font-medium text-success">{product.stock}</span>{" "}
-              · 已售 {product.sold} ·{" "}
-              {product.is_active ? (
-                <span className="text-success">已上架</span>
-              ) : (
-                <span className="text-warning">已下架</span>
-              )}
-              {product.contact_only && (
-                <span className="text-accent"> · 客服定制</span>
-              )}
-            </span>
-          </span>
-        </button>
-        <form action={deleteProduct}>
-          <input type="hidden" name="id" value={product.id} />
-          <Button type="submit" variant="danger-soft" size="sm">
-            删除
-          </Button>
-        </form>
+  const [tab, setTab] = useState("stock");
+  const [cardFilter, setCardFilter] = useState("unsold");
+  const handleBusyChange = useCallback((value: boolean) => { onBusyChange(value); }, [onBusyChange]);
+  const unsold = cards.filter(c => c.status === "unsold");
+  const reserved = cards.filter(c => c.status === "reserved");
+  function changeTab(next: string) {
+    setTab(next);
+  }
+  return <section aria-label="商品工作台" className="min-w-0 rounded-3xl border border-border bg-surface p-5 sm:p-6">
+    <div className="border-b border-border pb-5">
+      <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">{product.name}</h2><span className="shrink-0 text-sm text-muted">¥{centsToYuanString(product.price_cents)}</span></div>
+      <p className="mt-2 text-xs text-muted">{product.is_active ? "已上架" : "已下架"} · {product.contact_only ? "客服定制" : "自动发卡"}</p>
+      <div className="mt-5 grid grid-cols-3 gap-3">
+        {[ ["可售库存", product.stock], ["待支付占用", reserved.length], ["累计已售", product.sold] ].map(([label, value]) => <div key={label} className="rounded-2xl bg-default/50 px-3 py-3"><p className="text-xs text-muted">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></div>)}
       </div>
-
-      {open && (
-        <>
-          {/* Edit */}
-          <form action={updateProduct} className="mt-4 grid grid-cols-2 gap-4">
+    </div>
+    <div className="my-5 flex gap-1 rounded-xl bg-default/50 p-1" role="tablist" aria-label="商品操作">
+      {[["stock", "进货入库"], ["cards", "卡密管理"], ["edit", "编辑商品"]].map(([value,label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => changeTab(value)} className={`flex-1 rounded-lg px-2 py-2.5 text-sm transition-colors disabled:opacity-40 ${tab === value ? "bg-surface font-semibold text-accent shadow-sm" : "text-muted hover:text-foreground"}`}>{label}</button>)}
+    </div>
+    <div hidden={tab !== "stock"}>
+      {(!product.is_active || product.contact_only) && <p className="mb-4 rounded-xl bg-warning/10 p-3 text-xs text-warning">{product.contact_only ? "该商品通过客服购买，入库不会自动切换为自动发卡。" : "该商品已下架，入库不会自动上架。"} 可在「编辑商品」中调整。</p>}
+      <StockForm productId={product.id} productName={product.name} onBusyChange={handleBusyChange} />
+    </div>
+    {tab === "edit" && <div>
+          <form action={updateProduct} className="grid grid-cols-2 gap-4">
             <input type="hidden" name="id" value={product.id} />
             <TextField
               name="name"
@@ -184,35 +134,17 @@ export function AdminProductCard({
             </Button>
           </form>
 
-          {/* 卡密管理：逐条查看 / 改内容 / 删除 */}
-          <details className="mt-5 border-t border-separator pt-4">
-            <summary className="cursor-pointer select-none text-sm font-medium">
-              管理卡密
-              <span className="ml-1 text-muted">
-                （可用 {manageable.length} 张）
-              </span>
-            </summary>
 
-            {manageable.length === 0 ? (
-              <p className="mt-2 text-xs text-muted">
-                暂无可用卡密，用下方「进货」添加。
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {manageable.map((card) => (
-                  <CardRow key={card.id} card={card} />
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-[11px] text-muted">
-              已售出的卡密在下方「最近订单」里查看；如出问题可在订单行直接改内容换货。
-            </p>
-          </details>
-
-          {/* 进货卡密 */}
-          <StockForm productId={product.id} />
-        </>
-      )}
-    </Card>
-  );
+      <details className="mt-6 border-t border-border pt-4"><summary className="cursor-pointer text-sm text-muted">删除商品</summary>
+        <p className="my-3 text-xs text-muted">暂停售卖建议使用下架。删除会移除商品及其库存，无法撤销。</p>
+        <form action={deleteProduct} onSubmit={e => { if (!window.confirm(`确认删除「${product.name}」及其库存？建议优先下架，删除无法撤销。`)) e.preventDefault(); }}><input type="hidden" name="id" value={product.id} /><Button type="submit" variant="danger-soft" size="sm">删除商品</Button></form>
+      </details>
+    </div>}
+    {tab === "cards" && <div>
+      <div className="mb-4 flex gap-2">{[["unsold", `可售 ${unsold.length}`], ["reserved", `占用中 ${reserved.length}`]].map(([value,label]) => <button key={value} type="button" onClick={() => setCardFilter(value)} aria-pressed={cardFilter === value} className={`rounded-full border px-3 py-1.5 text-sm ${cardFilter === value ? "border-accent text-accent" : "border-border text-muted"}`}>{label}</button>)}</div>
+      <ul className="max-h-[32rem] space-y-3 overflow-y-auto">{(cardFilter === "unsold" ? unsold : reserved).map(card => <CardRow key={card.id} card={card} />)}</ul>
+      {(cardFilter === "unsold" ? unsold : reserved).length === 0 && <p className="py-8 text-center text-sm text-muted">{cardFilter === "unsold" ? "暂无可售卡密，点击「进货入库」补货。" : "没有待支付占用的卡密。"}</p>}
+      <p className="mt-4 text-xs leading-6 text-muted">占用中的卡密等待订单付款或超时释放。已售记录请到「订单管理」查看。</p>
+    </div>}
+  </section>;
 }

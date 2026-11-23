@@ -149,7 +149,7 @@ export function PayPanel({
                 <Spinner size="sm" color="current" />
                 <span>{paid ? "支付成功，正在跳转…" : "付款后请耐心等待"}</span>
               </div>
-              <p className="mt-2 text-xs leading-6 text-muted">支付确认后自动发卡，页面会自动跳转，无需刷新或重复付款。</p>
+              <p className="mt-2 text-xs leading-6 text-muted">支付确认后自动进入订单详情，请按订单页面指引继续操作，无需刷新或重复付款。</p>
             </div>
             <Link href={`/order/${orderId}`} className="mt-4 block text-center text-sm text-accent">查看订单 →</Link>
           </>

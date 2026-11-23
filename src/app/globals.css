@@ -2,8 +2,8 @@
 @import "@heroui/styles";
 
 /* ──────────────────────────────────────────────────────────────
-   双吉AI — 明亮商店主题（HeroUI 变量覆盖）
-   纯白纸面 · 单一赤陶橙主色 · 等宽密钥字
+   双吉AI — 暖中性色商店主题（HeroUI 变量覆盖）
+   米白底色 · 赤陶橙主色 · 等宽金额
    ────────────────────────────────────────────────────────────── */
 @theme {
   /* 中文走系统字重（零加载、原生清晰）；拉丁/数字交给 Plex Mono。 */
@@ -19,11 +19,15 @@
 .light,
 [data-theme="light"] {
   /* 页面底：近白微暖；卡片纯白靠边框 + 浅影分层 */
-  --background: oklch(0.988 0.002 85);
-  --foreground: oklch(0.22 0.01 60);
+  --background: #faf9f6;
+  --foreground: #262720;
+  --surface: #ffffff;
+  --surface-secondary: #f2f1ed;
+  --surface-tertiary: #eae9e3;
+  --overlay: #ffffff;
 
-  /* 品牌主色：赤陶橙 #E74E10（按钮 / ¥ 符号 / 编号 / hover / 光晕） */
-  --accent: #e74e10;
+  /* 品牌主色：赤陶橙；用于主要操作与重点链接 */
+  --accent: #bc4825;
   --accent-foreground: oklch(0.99 0 0);
 
   /* 成功/库存绿：深绿文字 + 淡薄荷底（#E3F7E8），压掉默认的荧光绿 */
@@ -38,9 +42,10 @@
   --warning-soft: #faf0d9;
   --warning-soft-foreground: #9a5b13;
 
-  --muted: oklch(0.52 0.015 60);
-  --border: oklch(0.9 0.006 75);
-  --separator: oklch(0.93 0.005 75);
+  --muted: #6e7065;
+  --border: #e3e3db;
+  --separator: #eeeee7;
+  --surface-shadow: 0 1px 2px rgb(38 39 32 / 3%);
 
   /* 表单字段：白底 + 可见描边（白色页面上无边框会“消失”） */
   --field-background: oklch(1 0 0);
@@ -48,6 +53,7 @@
   --field-border-width: 1px;
 
   --radius: 0.625rem;
+  --field-radius: 0.625rem;
 }
 
 /* ── 暗色主题：暖近黑纸面，品牌橙不变，状态色提亮以保证暗底可读 ── */
@@ -61,8 +67,8 @@
   --surface-tertiary: oklch(0.25 0.006 60);
   --overlay: oklch(0.21 0.006 60);
 
-  --accent: #e74e10;
-  --accent-foreground: oklch(0.99 0 0);
+  --accent: #dc704a;
+  --accent-foreground: #1d1511;
 
   --success: #46b876;
   --success-foreground: oklch(0.15 0.01 152);
@@ -87,6 +93,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 6rem;
 }
 
 body {
@@ -97,65 +104,48 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Storefront recipes: HeroUI owns component behavior; these rules only style it. */
+.store-shell {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.store-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.button {
+  border-radius: var(--field-radius);
+}
+
+.store-product {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+@media (hover: hover) {
+  .store-product:hover {
+    border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
+    box-shadow: 0 6px 20px -10px rgb(38 39 32 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-product {
+    transition: none;
+  }
+}
+
 ::selection {
   background: color-mix(in oklab, var(--accent) 24%, transparent);
   color: var(--foreground);
-}
-
-/* ── 首屏：极淡的暖橙光晕 + 网点，保持“亮而不空” ─────────────── */
-.hero-wash {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      ellipse 60% 55% at 78% 8%,
-      color-mix(in oklab, var(--accent) 9%, transparent) 0%,
-      transparent 70%
-    ),
-    radial-gradient(var(--separator) 1px, transparent 1px);
-  background-size:
-    auto,
-    22px 22px;
-  -webkit-mask-image: linear-gradient(#000 55%, transparent);
-  mask-image: linear-gradient(#000 55%, transparent);
-}
-
-/* ── 实时在线脉冲点 ───────────────────────────────────────── */
-.live-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  background: var(--success);
-  animation: livepulse 1.8s ease-out infinite;
-}
-@keyframes livepulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 55%, transparent);
-  }
-  70% {
-    box-shadow: 0 0 0 7px transparent;
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-
-/* ── 错峰入场 ─────────────────────────────────────────────── */
-.reveal {
-  opacity: 0;
-  animation: reveal 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* CTA 箭头位移 */
@@ -168,14 +158,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-  .live-dot {
-    animation: none;
-  }
   .cta-arrow {
     transition: none;
   }

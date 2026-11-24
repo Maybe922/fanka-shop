@@ -6,7 +6,7 @@ globalThis.__stockActionTest=ctx;
 const stub=source=>({url:'data:text/javascript,'+encodeURIComponent('const ctx=globalThis.__stockActionTest;'+source),shortCircuit:true});
 const hook=registerHooks({resolve(s,c,next){
   if(s==='next/navigation')return stub('export const redirect=url=>{throw new Error("redirect:"+url)};');
-  if(s==='next/cache')return stub('export const revalidatePath=p=>ctx.refresh.push(p);');
+  if(s==='next/cache')return stub('export const revalidatePath=p=>ctx.refresh.push(p);export const revalidateTag=(t,o)=>ctx.refresh.push("tag:"+t+":"+JSON.stringify(o));');
   if(s==='@/lib/admin-auth')return stub('export const isAdminEmail=email=>email==="admin@example.invalid";');
   if(s==='@/lib/supabase/auth-server')return stub('export const getBuyer=async()=>ctx.buyer;');
   if(s==='@/lib/supabase/server')return stub('export const createServiceClient=()=>({from:()=>({update:()=>({eq:async()=>({error:null})})})});');
@@ -29,6 +29,6 @@ test('stock action requires admin and explicit confirmation; validates before wr
   const result=await addCards(null,data());
   assert.deepEqual(ctx.calls[0].secrets,['card-a','card-b']);
   assert.equal(result.ok,true);assert.match(result.message,/已进货 1 张，跳过 1 张历史重复卡密/);
-  assert.deepEqual(ctx.refresh,['/admin','/']);
+  assert.deepEqual(ctx.refresh,['/admin','/','tag:public-products:{"expire":0}']);
   hook.deregister();delete globalThis.__stockActionTest;
 });

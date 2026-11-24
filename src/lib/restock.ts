@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { invalidatePublicProducts } from "@/lib/public-products-cache";
 import { addUniqueCards } from "@/lib/card-stock";
 import { formatCny } from "@/lib/money";
 import { parsePriceCommandArgs } from "@/lib/price-command";
@@ -149,6 +150,7 @@ export async function handleAdd(
 
   revalidatePath("/");
   revalidatePath("/admin");
+  invalidatePublicProducts();
 
   return {
     text:
@@ -194,6 +196,7 @@ export async function handlePrice(
 
   revalidatePath("/");
   revalidatePath("/admin");
+  invalidatePublicProducts();
   revalidatePath(`/checkout/${product.id}`);
 
   return `✅ 「${product.name}」价格已从 ${formatCny(oldPrice)} 修改为 ${formatCny(newPrice)}。`;

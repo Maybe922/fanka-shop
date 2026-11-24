@@ -5,7 +5,7 @@ import { getMyPromoter, referralsEnabled } from "@/lib/referrals/server";
 import { site } from "@/lib/site";
 import { CustomerService } from "@/components/CustomerService";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { getBuyer } from "@/lib/supabase/auth-server";
+import { getDisplayBuyer } from "@/lib/supabase/auth-server";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { signOut } from "@/app/login/actions";
 import { rechargeEnabled } from "@/lib/recharge/server";
@@ -14,7 +14,8 @@ const navLink = "inline-flex min-h-10 items-center justify-center gap-1.5 rounde
 const menuLink = "flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-accent";
 
 export async function SiteHeader() {
-  const buyer = await getBuyer();
+  // 导航栏只做展示，本机验签即可；后台页面自身仍用 getBuyer() 做真正的权限校验。
+  const buyer = await getDisplayBuyer();
   const admin = isAdminEmail(buyer?.email);
   let promoter = false;
   if (buyer && referralsEnabled()) {

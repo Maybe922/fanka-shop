@@ -4,7 +4,12 @@ import { ArrowUpRight, Flame, Headphones, Package, Zap } from "lucide-react";
 import { ContactBuyButton } from "@/components/ContactBuyButton";
 import { Price } from "@/components/Price";
 import { site } from "@/lib/site";
+import { responsiveStorageImage } from "@/lib/storage-image";
 import type { PublicProduct } from "@/lib/types";
+
+// 卡片在手机上占满一行，平板两列，桌面三列（容器最宽 72rem）。
+const CARD_IMAGE_WIDTHS = [400, 640, 960] as const;
+const CARD_IMAGE_SIZES = "(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw";
 
 export function ProductCard({ product, priority = false }: { product: PublicProduct; priority?: boolean }) {
   const contactOnly = product.contact_only;
@@ -14,7 +19,8 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
       <div className="relative overflow-hidden border-b border-separator bg-surface-secondary">
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.image_url} alt="" loading={priority ? "eager" : "lazy"} width={640} height={360}
+          <img {...responsiveStorageImage(product.image_url, CARD_IMAGE_WIDTHS)} sizes={CARD_IMAGE_SIZES}
+            alt="" loading={priority ? "eager" : "lazy"} decoding="async" width={640} height={360}
             className={`aspect-[16/8] w-full object-cover ${soldOut ? "grayscale" : ""}`} />
         ) : (
           <div className="flex aspect-[16/8] items-center justify-center"><Package size={40} strokeWidth={1} className="text-muted" aria-hidden="true" /></div>

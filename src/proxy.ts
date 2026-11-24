@@ -40,10 +40,14 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // 重要：createServerClient 与 getUser() 之间不要插入其它逻辑，
+  // 重要：createServerClient 与 getClaims() 之间不要插入其它逻辑，
   // 否则可能导致会话随机掉线（Supabase SSR 官方约定）。
-  const { data: { user } } = await supabase.auth.getUser();
-  await captureReferral(request, response, Boolean(user?.email_confirmed_at));
+  // getClaims() 照常在过期时刷新会话，但用缓存的 JWKS 在本机验签（项目已启用 ES256 签名密钥），
+  // 已登录用户每次请求不再多一次 Supabase Auth 往返；遇到旧的对称密钥令牌会自动回退到 getUser()。
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  // 只支持邮箱验证码登录：有效会话即代表邮箱已验证。
+  await captureReferral(request, response, Boolean(claims?.email && !claims.is_anonymous));
 
   return response;
 }

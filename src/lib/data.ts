@@ -1,4 +1,6 @@
+import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
+import { PUBLIC_PRODUCTS_TAG, PUBLIC_PRODUCTS_TTL_SECONDS } from "@/lib/public-products-cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/env";
 import type {
@@ -11,27 +13,33 @@ import type {
 } from "@/lib/types";
 
 // Landing page: only safe columns via the public_products view.
-// Returns [] (instead of throwing) when Supabase isn't configured yet,
-// so the site still renders before setup is complete.
-export async function getPublicProducts(): Promise<PublicProduct[]> {
-  if (!hasSupabaseConfig()) return [];
-  try {
-    await expireStaleOrders();
+// 结果放进 Next 数据缓存（短 TTL + 后台变更时按标签失效），首页大多数请求不再访问 Supabase。
+// 过期预占由每分钟的 scripts/expire-orders.mjs 和下单接口回收，首页不再同步等待回收 RPC。
+const readPublicProducts = unstable_cache(
+  async (): Promise<PublicProduct[]> => {
     const supabase = createPublicClient();
     const { data, error } = await supabase
       .from("public_products")
       .select(
         "id, name, description, price_cents, sort_order, stock, image_url, contact_only, sold_count",
       );
-    if (error) {
-      console.error("[getPublicProducts]", error.message);
-      return [];
-    }
+    // 抛错而不是返回 []：失败结果不能进缓存，否则首页会把「暂无商品」缓存下来。
+    if (error) throw new Error(error.message);
+    return (data ?? []) as PublicProduct[];
+  },
+  ["public-products-v1"],
+  { tags: [PUBLIC_PRODUCTS_TAG], revalidate: PUBLIC_PRODUCTS_TTL_SECONDS },
+);
+
+// Returns [] (instead of throwing) when Supabase isn't configured yet,
+// so the site still renders before setup is complete.
+export async function getPublicProducts(): Promise<PublicProduct[]> {
+  if (!hasSupabaseConfig()) return [];
+  try {
     // 可购的排前面（有货或客服定制），缺货沉底；同组内保持视图的 sort_order 顺序（稳定排序）。
-    const products = (data ?? []) as PublicProduct[];
     const buyable = (p: PublicProduct): number =>
       p.stock > 0 || p.contact_only ? 1 : 0;
-    return products.sort((a, b) => buyable(b) - buyable(a));
+    return [...(await readPublicProducts())].sort((a, b) => buyable(b) - buyable(a));
   } catch (err) {
     console.error("[getPublicProducts]", err);
     return [];

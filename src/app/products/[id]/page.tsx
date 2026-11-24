@@ -12,6 +12,7 @@ import { pageMetadata, SITE_URL, jsonLd } from "@/lib/seo";
 import { rechargeProducts } from "@/lib/recharge/server";
 import { usdtEnabled } from "@/lib/bep20/server";
 import { trc20Enabled } from "@/lib/trc20/server";
+import { responsiveStorageImage } from "@/lib/storage-image";
 
 export const dynamic = "force-dynamic";
 // Resolve relative covers and exclude non-web URL schemes from crawler metadata.
@@ -59,7 +60,8 @@ export default async function ProductPage({ params }: Props) {
       <div className="min-w-0 space-y-6">
         {image && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt={`${product.name} 商品封面`} width={640} height={360}
+          <img {...responsiveStorageImage(image, [640, 960, 1280])} sizes="(min-width: 1024px) 790px, 100vw"
+            alt={`${product.name} 商品封面`} decoding="async" width={640} height={360}
             className="aspect-video w-full rounded-2xl border border-border object-cover" />
         )}
         <CheckoutInfo onsiteSms={isSmsProduct(product.id)} contactOnly={product.contact_only} onsiteRecharge={onsiteRecharge} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />

@@ -10,8 +10,24 @@ import { getPublicProducts } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+// 商品区单独作为异步组件：与 SiteHeader（登录态）并行渲染，不再串行等待商品查询。
+async function ProductListing() {
   const products = await getPublicProducts();
+  return (
+    <>
+      <div className="mb-6 flex items-end justify-between gap-4 border-t border-border pt-6">
+        <div>
+          <div className="hidden sm:block"><p className="store-eyebrow mb-2">CURATED FOR YOU</p></div>
+          <h2 id="products-title" className="text-xl font-semibold tracking-tight sm:text-2xl">AI 订阅，按需选择</h2>
+        </div>
+        <span className="shrink-0 text-xs text-muted"><span className="font-mono text-foreground">{products.length}</span> 款商品</span>
+      </div>
+      <ProductCatalog products={products} />
+    </>
+  );
+}
+
+export default function Home() {
   return (
     <>
       <SiteHeader />
@@ -65,14 +81,7 @@ export default async function Home() {
           </div>
         </section>
         <section id="products" aria-labelledby="products-title" className="store-shell scroll-mt-24 pb-12 sm:pb-16">
-          <div className="mb-6 flex items-end justify-between gap-4 border-t border-border pt-6">
-            <div>
-              <div className="hidden sm:block"><p className="store-eyebrow mb-2">CURATED FOR YOU</p></div>
-              <h2 id="products-title" className="text-xl font-semibold tracking-tight sm:text-2xl">AI 订阅，按需选择</h2>
-            </div>
-            <span className="shrink-0 text-xs text-muted"><span className="font-mono text-foreground">{products.length}</span> 款商品</span>
-          </div>
-          <ProductCatalog products={products} />
+          <ProductListing />
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface px-5 py-4">
             <div className="flex items-center gap-3">
               <Headphones size={20} strokeWidth={1.6} className="shrink-0 text-muted" aria-hidden="true" />

@@ -9,6 +9,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { addUniqueCards } from "@/lib/card-stock";
 import { parseStockImport } from "@/lib/stock-import";
 import { yuanToCents } from "@/lib/money";
+import { invalidatePublicProducts } from "@/lib/public-products-cache";
 
 // 后台写操作守卫：未登录跳登录页，已登录但非管理员跳首页。
 async function assertAdmin(): Promise<void> {
@@ -20,6 +21,7 @@ async function assertAdmin(): Promise<void> {
 function refreshAdmin(): void {
   revalidatePath("/admin");
   revalidatePath("/");
+  invalidatePublicProducts();
 }
 
 // 登录/退出统一走买家那套（Supabase）：登录在 /login，退出用 @/app/login/actions 的 signOut。

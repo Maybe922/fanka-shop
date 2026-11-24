@@ -154,15 +154,25 @@ test("delivery failures return a retryable error without revealing a card", asyn
   assert.ok(!scenario.calls.includes("read:cards"));
 });
 
-test("storefront releases expired reservations before reading stock", async () => {
+test("storefront reads cached stock without blocking on reservation cleanup", async () => {
   const calls = [];
+  let cacheOptions;
+  let rows = [{ id: "sold-out", stock: 0, contact_only: false }, { id: "in-stock", stock: 2, contact_only: false }];
   const data = loadModule("../src/lib/data.ts", {
+    "next/cache": { unstable_cache: (fn, _keys, options) => { cacheOptions = options; return fn; } },
+    "@/lib/public-products-cache": { PUBLIC_PRODUCTS_TAG: "public-products", PUBLIC_PRODUCTS_TTL_SECONDS: 10 },
     "@/lib/env": { hasSupabaseConfig: () => true },
     "@/lib/supabase/server": { createServiceClient: () => ({ rpc: async (name) => { calls.push(name); return { error: null }; } }) },
-    "@/lib/supabase/public": { createPublicClient: () => ({ from: () => ({ select: async () => { calls.push("read-stock"); return { data: [], error: null }; } }) }) },
+    "@/lib/supabase/public": { createPublicClient: () => ({ from: () => ({ select: async () => { calls.push("read-stock"); return rows === null ? { data: null, error: { message: "down" } } : { data: rows, error: null }; } }) }) },
   });
-  await data.getPublicProducts();
-  assert.deepEqual(calls, ["expire_stale_orders", "read-stock"]);
+  assert.deepEqual((await data.getPublicProducts()).map((p) => p.id), ["in-stock", "sold-out"]);
+  assert.deepEqual(calls, ["read-stock"]);
+  assert.deepEqual(cacheOptions, { tags: ["public-products"], revalidate: 10 });
+  // 查询失败时在缓存函数内抛错（不缓存空列表），页面仍降级为空列表。
+  rows = null;
+  const originalError = console.error;
+  console.error = () => {};
+  try { assert.deepEqual(await data.getPublicProducts(), []); } finally { console.error = originalError; }
 });
 
 test("atomic reservation never falls back after a limit or database error", async () => {

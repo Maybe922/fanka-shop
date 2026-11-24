@@ -35,3 +35,17 @@ export async function getBuyer(): Promise<User | null> {
   const { data } = await supabase.auth.getUser();
   return data.user;
 }
+
+export type DisplayBuyer = { id: string; email: string | null };
+
+// 只用于页面展示（导航栏的登录状态、账户菜单）：本机校验 JWT 签名和有效期，
+// 不访问 Supabase Auth。会话被远端注销时最多在令牌到期前仍显示为已登录。
+// 订单、支付、后台等需要鉴权的地方继续使用 getBuyer()。
+export async function getDisplayBuyer(): Promise<DisplayBuyer | null> {
+  if (!publicEnv.supabaseUrl || !publicEnv.supabaseAnonKey) return null;
+  const supabase = await createAuthClient();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub || claims.is_anonymous) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+}

@@ -63,7 +63,6 @@ function orderScenario({ status = "pending", overdue = false, paid = false, buye
     "@/lib/supabase/auth-server": { getBuyer: async () => buyer ? { id: buyer } : null },
     "@/lib/xunhupay": { queryXunhuOrder: async () => { calls.push("query-payment"); return { paid }; } },
     "@/lib/alert": { notifyStockOutIfNeeded: async () => {}, notifyProductSoldOutIfNeeded: async () => {} },
-    "@/lib/paid-order-notice": { notifyFeishuPaidOrderIfNeeded: async () => {} },
     "@/lib/recharge/server": { rechargeEnabled: () => channelEnabled, rechargeProducts: () => onsiteRecharge ? {product:"chatgpt_card"} : {}, redeemedOrderIds:async(user,ids)=>{assert.equal(user,"buyer");assert.deepEqual(ids,["order"]);if(ledgerError)throw Error("unavailable");return new Set(redeemed?["order"]:[]);} },
   });
   return {

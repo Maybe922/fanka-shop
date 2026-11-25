@@ -4,7 +4,7 @@ import { HELP_TEXT, handleAdd, handleList, parseCommand } from "@/lib/restock";
 export const runtime = "nodejs";
 
 // POST /api/telegram — Telegram Bot webhook：老板在 TG 里远程补货。
-// 命令实现见 lib/restock.ts（与飞书机器人共用）。
+// 命令实现见 lib/restock.ts。
 //
 // 安全模型（三道锁，缺一不可）：
 //   1. secret_token 验签：setWebhook 时约定的密钥，Telegram 每次请求都带在
@@ -16,7 +16,6 @@ export const runtime = "nodejs";
 // 卡密入库成功后立刻 deleteMessage 删掉老板发的原消息，聊天记录里不留卡密。
 // 注意：webhook 需要 Telegram 能回调到本站，只在公网部署（Vercel）生效；
 // 大陆 VPS 与 api.telegram.org 不通，此路由在那边永远收不到请求，无副作用。
-// 大陆环境请改用飞书机器人（api/feishu），能力完全一致。
 
 const TG_TIMEOUT_MS = 5000;
 

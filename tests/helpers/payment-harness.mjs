@@ -18,7 +18,6 @@ export const hooks = registerHooks({resolve(specifier, parent, next) {
  if(specifier==='@/lib/supabase/auth-server')return source(bind+'export const getBuyer=async()=>ctx.buyer;');
  if(specifier==='@/lib/env')return source('export const publicEnv={siteUrl:"https://test.invalid"};');
  if(specifier==='@/lib/xunhupay')return source('export const createXunhuOrder=async(...args)=>{const ctx=globalThis.__fankaIsolatedPaymentHarness;if(!ctx.wechatCreate)throw Error("Unexpected WeChat call");return ctx.wechatCreate(...args)};export const queryXunhuOrder=async(...args)=>{const ctx=globalThis.__fankaIsolatedPaymentHarness;if(!ctx.wechatQuery)throw Error("Unexpected WeChat call");return ctx.wechatQuery(...args);};');
- if(specifier==='@/lib/paid-order-notice')return source(bind+'export const notifyFeishuPaidOrderIfNeeded=async(...args)=>ctx.notices.push(["paid",args[1]]);');
  if(specifier==='@/lib/alert')return source(bind+'export const notifyStockOutIfNeeded=async(...args)=>ctx.notices.push(["stockout",args[1]]);export const notifyProductSoldOutIfNeeded=async(...args)=>ctx.notices.push(["product",args[1]]);');
  if(specifier==='next/server')return source('export const after=()=>{};');
  if(specifier.startsWith('@/'))return {url:pathToFileURL(resolve(root,'src',specifier.slice(2)+'.ts')).href,shortCircuit:true};

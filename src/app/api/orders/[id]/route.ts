@@ -1,6 +1,5 @@
 import {isSmsProduct} from "@/lib/sms/policy";
 import {receivedSmsIds} from "@/lib/sms/server";
-import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { queryXunhuOrder } from "@/lib/xunhupay";
@@ -9,7 +8,6 @@ import {
   notifyProductSoldOutIfNeeded,
 } from "@/lib/alert";
 import type { OrderStatusPayload } from "@/lib/types";
-import { notifyFeishuPaidOrderIfNeeded } from "@/lib/paid-order-notice";
 import { rechargeEnabled, rechargeProducts, redeemedOrderIds } from "@/lib/recharge/server";
 
 export const runtime = "nodejs";
@@ -83,12 +81,6 @@ export async function GET(
       .eq("id", id)
       .single();
     if (refreshed) order = refreshed;
-  }
-
-  // 回调通知失败时，买家后续查看已付订单会再次尝试；数据库租约 + 消息 UUID 去重。
-  if (order.status === "paid") {
-    const paidTradeOrderId = order.trade_order_id;
-    after(() => notifyFeishuPaidOrderIfNeeded(supabase, paidTradeOrderId));
   }
 
   // 已付但没卡 = 买家付了钱没拿到货 → 告警（原子去重，不会随轮询重复推）。

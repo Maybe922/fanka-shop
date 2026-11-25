@@ -2,7 +2,6 @@ import { timingSafeEqual } from "node:crypto";
 import { reconcileUsdtPayments } from "@/lib/bep20/server";
 import { reconcileTrc20Payments } from "@/lib/trc20/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { notifyFeishuPaidOrderIfNeeded } from "@/lib/paid-order-notice";
 import { notifyProductSoldOutIfNeeded, notifyStockOutIfNeeded } from "@/lib/alert";
 export const runtime = "nodejs";
 
@@ -24,7 +23,6 @@ export async function POST(req: Request) {
     for (const id of result.delivered) {
       const { data: order } = await db.from("orders").select("id,trade_order_id,product_id,card_id,status").eq("id", id).single();
       if (order?.status === "paid") {
-        await notifyFeishuPaidOrderIfNeeded(db, order.trade_order_id);
         if (order.card_id) await notifyProductSoldOutIfNeeded(db, order.product_id);
         else await notifyStockOutIfNeeded(db, order.id, order.trade_order_id);
       }

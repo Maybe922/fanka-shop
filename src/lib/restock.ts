@@ -2,14 +2,12 @@ import { revalidatePath } from "next/cache";
 import { invalidatePublicProducts } from "@/lib/public-products-cache";
 import { addUniqueCards } from "@/lib/card-stock";
 import { formatCny } from "@/lib/money";
-import { parsePriceCommandArgs } from "@/lib/price-command";
 import type { createServiceClient } from "@/lib/supabase/server";
 
-// 机器人补货命令的共享实现 —— Telegram（api/telegram）与飞书（api/feishu）
-// 共用这一套「/list 看库存、/add 补卡密」逻辑，改一处两边同时生效。
-// 各平台的差异（验签、回消息、撤回原消息）留在各自的路由里，这里只管业务。
+// 机器人补货命令的实现（Telegram：api/telegram）：「/list 看库存、/add 补卡密」。
+// 平台相关的部分（验签、回消息、删除原消息）留在路由里，这里只管业务。
 //
-// 安全约定（两个平台一致）：只进不出 —— 没有任何命令能读出卡密原文，
+// 安全约定：只进不出 —— 没有任何命令能读出卡密原文，
 // 回复里也绝不复述卡密。就算某个通道被劫持，库里已有的卡密也掏不走。
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
@@ -27,11 +25,6 @@ export const HELP_TEXT = [
   "AAAA-BBBB-CCCC",
   "DDDD-EEEE-FFFF",
 ].join("\n");
-
-export const PRICE_HELP_TEXT =
-  "/price 序号或商品名 新价格 — 修改售价，例如 /price 1 19.9";
-
-export const PRICES_HELP_TEXT = "/prices — 查看每一个商品的当前价格";
 
 // 商品排序与 /list 的编号必须一致（sort_order → created_at），/add 按序号找的
 // 就是这份列表里的第 N 个。
@@ -162,48 +155,8 @@ export async function handleAdd(
   };
 }
 
-export async function handlePrice(
-  supabase: ServiceClient,
-  input: string,
-  audit: { messageId: string; actorRef: string },
-): Promise<string> {
-  const parsed = parsePriceCommandArgs(input);
-  if (!parsed.ok) return parsed.error;
-
-  const products = await listProducts(supabase);
-  const resolved = resolveProduct(products, parsed.productTarget);
-  if (!resolved.product) return resolved.error ?? "找不到商品。";
-  const product = resolved.product;
-
-  if (product.price_cents === parsed.newPriceCents) {
-    return `「${product.name}」当前已经是 ${formatCny(product.price_cents)}，未做修改。`;
-  }
-
-  const { data, error } = await supabase.rpc("update_product_price_from_bot", {
-    p_product_id: product.id,
-    p_new_price_cents: parsed.newPriceCents,
-    p_message_id: audit.messageId,
-    p_actor_ref: audit.actorRef,
-  });
-  if (error) {
-    console.error("[restock] 机器人改价失败", error.message);
-    return "❌ 改价失败，请稍后重试或到后台修改。";
-  }
-
-  const row = Array.isArray(data) ? data[0] : data;
-  const oldPrice = Number(row?.old_price_cents ?? product.price_cents);
-  const newPrice = Number(row?.new_price_cents ?? parsed.newPriceCents);
-
-  revalidatePath("/");
-  revalidatePath("/admin");
-  invalidatePublicProducts();
-  revalidatePath(`/checkout/${product.id}`);
-
-  return `✅ 「${product.name}」价格已从 ${formatCny(oldPrice)} 修改为 ${formatCny(newPrice)}。`;
-}
-
 /**
- * 把一条聊天消息解析成命令。两个平台的消息体不同，但正文格式一样：
+ * 把一条聊天消息解析成命令。正文格式：
  * 首行是「命令 + 参数」，其余行是卡密。
  */
 export function parseCommand(text: string): {

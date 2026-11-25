@@ -1,10 +1,17 @@
-// Browser-only precheck: inspect the supplied snapshot, never verify credentials over a network.
+// Basic precheck parses the pasted snapshot in the browser. The optional online details
+// (src/app/api/account-check) are merged in afterwards via refineWithDetails().
+import type { SubscriptionDetails } from "@/lib/subscription-details";
+
 export type AccountCheckStatus = "ready" | "member" | "workspace" | "expired" | "unknown";
 export type AccountCheckResult = {
   status: AccountCheckStatus;
   email: string;
   planLabel: string;
   accountLabel: string;
+  /** ChatGPT 用户名（Session.user.name），仅展示。 */
+  name: string | null;
+  /** 账号创建时间（Session.account.createdTime），ISO。 */
+  createdAt: string | null;
   checkedAt: string;
 };
 const object = (value: unknown): Record<string, unknown> | null =>
@@ -62,10 +69,46 @@ export function inspectAccountSession(raw: string, now = Date.now()): AccountChe
     if (Number.isFinite(expiry) && expiry <= now) status = "expired";
     else if (!Number.isFinite(expiry)) status = "unknown";
   }
-  // Return a minimal display model. Never retain tokens, full Session, account IDs or name.
+  const name = typeof user?.name === "string" && user.name.trim() && user.name.length <= 64 ? user.name.trim() : null;
+  const created = object(session.account)?.createdTime;
+  const createdAt = typeof created === "number" && Number.isFinite(created) && created > 1e9 && created < 1e11
+    ? new Date(created * 1000).toISOString() : null;
+  // Return a minimal display model. Never retain tokens, the full Session or account IDs.
   return {
     status, email, planLabel: inactivePersonal ? "付费订阅未启用" : Object.hasOwn(plans, plan) ? plans[plan] : "未能识别",
     accountLabel: classification.status === "workspace" ? "团队 / 组织账号" : structure === "personal" ? "个人账号" : "未提供明确类型",
+    name, createdAt,
     checkedAt: new Date(now).toISOString(),
+  };
+}
+
+/** 在线详情查询所需的最小凭证；拿不到就不查。调用方用完即丢，不放进 state。 */
+export function sessionQueryInput(raw: string): { accessToken: string; accountId: string } | null {
+  try {
+    const session = object(JSON.parse(raw));
+    const accessToken = typeof session?.accessToken === "string" ? session.accessToken.trim() : "";
+    const id = object(session?.account)?.id;
+    const accountId = typeof id === "string" ? id.trim() : "";
+    return accessToken && /^[A-Za-z0-9-]{8,64}$/.test(accountId) ? { accessToken, accountId } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 用在线详情修正基础判断：登录已过期 / 团队账号保持不变；其余以 ChatGPT 返回的订阅状态为准。 */
+export function refineWithDetails(result: AccountCheckResult, details: SubscriptionDetails): AccountCheckResult {
+  if (result.status === "expired" || result.status === "workspace") return result;
+  const plan = details.planType ?? "";
+  const workspace = workspaceTypes.includes(details.structure ?? "") || workspaceTypes.includes(plan);
+  let status: AccountCheckStatus = result.status;
+  if (workspace) status = "workspace";
+  else if (details.active === true) status = "member";
+  else if (details.active === false && details.structure === "personal") status = "ready";
+  const known = Object.hasOwn(plans, plan) ? plans[plan] : details.planName ? `ChatGPT ${details.planName}` : null;
+  const planLabel = details.active === false && plan !== "free" && known ? "免费版（付费订阅已结束）" : known ?? result.planLabel;
+  return {
+    ...result, status, planLabel,
+    accountLabel: workspace ? "团队 / 组织账号" : details.structure === "personal" ? "个人账号" : result.accountLabel,
+    createdAt: details.createdAt ?? result.createdAt,
   };
 }

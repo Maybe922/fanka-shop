@@ -4,7 +4,7 @@ import { inspectAccountSession } from '../src/lib/account-check.ts';
 const now=Date.parse('2026-10-28T00:00:00Z');
 const base={user:{email:'test@example.invalid'},accessToken:'synthetic-secret',account:{planType:'free',structure:'personal'},expires:'2026-11-28T00:00:00Z'};
 const check=(changes={})=>inspectAccountSession(JSON.stringify({...base,...changes}),now);
-test('explicit free personal snapshot passes; no credentials retained',()=>{const r=check();assert.equal(r.status,'ready');assert.deepEqual(Object.keys(r).sort(),['accountLabel','checkedAt','email','planLabel','status']);assert.ok(!JSON.stringify(r).includes('synthetic-secret'));assert.ok(!JSON.stringify(r).includes(base.expires));});
+test('explicit free personal snapshot passes; no credentials retained',()=>{const r=check();assert.equal(r.status,'ready');assert.deepEqual(Object.keys(r).sort(),['accountLabel','checkedAt','createdAt','email','name','planLabel','status']);assert.ok(!JSON.stringify(r).includes('synthetic-secret'));assert.ok(!JSON.stringify(r).includes(base.expires));});
 for(const planType of ['plus','pro','prolite','go'])test(`${planType} is member`,()=>assert.equal(check({account:{planType,structure:'personal'}}).status,'member'));
 for(const structure of ['team','business','enterprise','edu','organization','workspace'])test(`${structure} is workspace`,()=>assert.equal(check({account:{planType:'free',structure}}).status,'workspace'));
 test('alternate workspace wins over free field',()=>assert.equal(check({account:{planType:'free',plan_type:'team',structure:'personal'}}).status,'workspace'));

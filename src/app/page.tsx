@@ -60,7 +60,7 @@ export default function Home() {
                 {[
                   { icon: MousePointer2, title: "选好商品", detail: "确认套餐与库存" },
                   { icon: Wallet, title: "完成支付", detail: "按收银台指引" },
-                  { icon: KeyRound, title: "查看卡密", detail: "订单中查看交付" },
+                  { icon: KeyRound, title: "充值开通", detail: "本站充值或客服代充" },
                 ].map(({ icon: Icon, title, detail }, i) => (
                   <li key={title}>
                     <div className="mb-2 flex items-center gap-2">

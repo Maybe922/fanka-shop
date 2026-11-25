@@ -85,7 +85,7 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
       <Card className="p-6 text-sm text-muted">
         <span className="inline-flex items-center gap-2.5">
           <Spinner size="sm" color="current" />
-          {data.deliveryMode === "sms" ? "等待支付确认，完成后即可在本站接码…" : data.deliveryMode === "recharge" ? "等待支付确认，完成后即可在本站充值…" : "等待支付确认，完成后这里会自动显示卡密…"}
+          {data.deliveryMode === "sms" ? "等待支付确认，完成后即可在本站接码…" : data.deliveryMode === "recharge" ? "等待支付确认，完成后即可在本站充值…" : data.deliveryMode === "service" ? "等待支付确认，完成后请联系客服为你充值…" : "等待支付确认，完成后这里会自动显示卡密…"}
         </span>
         <CancelOrderButton orderId={orderId} />
       </Card>
@@ -135,6 +135,15 @@ export function OrderStatusView({ orderId, usageNotes }: Props) {
       <Link href={`/recharge?order=${orderId}`} className={`${buttonVariants({variant:data.redeemed?"secondary":"primary"})} mt-5 w-fit`}>{data.redeemed ? "查看充值结果" : "立即充值"}</Link>
       {!data.rechargeAvailable && !data.redeemed && <p className="mt-3 text-xs leading-6 text-muted">充值通道暂不可用或订单尚未关联购买账号，请稍后再试或联系客服。</p>}
       <div className="mt-4 flex items-center gap-3 text-xs text-muted"><span>{data.redeemed ? "此订单已完成兑换，不能重复充值。" : "已经充值的订单可进入查看结果，请勿重复兑换。"}</span><CustomerService/></div>
+    </Card>;
+  }
+
+  if (data.deliveryMode === "service") {
+    return <Card className="border-success/30 bg-success/5 p-6">
+      <p className="text-sm font-semibold text-success">支付成功</p>
+      <p className="mt-3 text-sm leading-7 text-muted">这个商品由客服为你充值开通，无需查看或复制卡密。请联系客服，提供订单号和要充值的 ChatGPT 账号邮箱。</p>
+      <div className="mt-5"><CustomerService/></div>
+      <p className="mt-4 text-xs leading-6 text-muted">卡密已与订单绑定，仅供客服为你充值使用，不在网页展示。</p>
     </Card>;
   }
 

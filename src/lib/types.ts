@@ -57,9 +57,12 @@ export interface AdminOrder {
   created_at: string;
 }
 
+/** 买家侧交付方式：只有 card 会把卡密返回给买家。见 src/lib/delivery.ts。 */
+export type DeliveryMode = "card" | "recharge" | "sms" | "service";
+
 export interface OrderStatusPayload {
   redeemed: boolean;
-  deliveryMode: "card" | "recharge" | "sms";
+  deliveryMode: DeliveryMode;
   smsReceived?: boolean;
   delivered: boolean;
   rechargeAvailable: boolean;

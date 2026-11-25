@@ -7,7 +7,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { getMyOrders, expireStaleOrders } from "@/lib/data";
 import { Price } from "@/components/Price";
-import type { AdminOrder } from "@/lib/types";
+import type { AdminOrder, DeliveryMode } from "@/lib/types";
+import { deliveryModeFor } from "@/lib/delivery";
 import { rechargeProducts, redeemedOrderIds } from "@/lib/recharge/server";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +50,7 @@ export default async function OrdersPage() {
         ) : (
           <ul className="mt-8 space-y-3">
             {orders.map((o) => (
-              <OrderRow key={o.id} order={o} smsReceived={smsReceived.has(o.id)} onsiteRecharge={Boolean(rechargeMapping[o.product_id])} redeemed={redeemed.has(o.id)} />
+              <OrderRow key={o.id} order={o} smsReceived={smsReceived.has(o.id)} onsiteRecharge={Boolean(rechargeMapping[o.product_id])} mode={deliveryModeFor(o.product_id, redeemed.has(o.id))} redeemed={redeemed.has(o.id)} />
             ))}
           </ul>
         )}
@@ -96,7 +97,7 @@ function StatusChip({ order, redeemed, smsReceived }: { order: AdminOrder; redee
   );
 }
 
-function OrderAction({ order, onsiteRecharge, redeemed, smsReceived }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean }) {
+function OrderAction({ order, onsiteRecharge, redeemed, smsReceived, mode }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean; mode: DeliveryMode }) {
   if (order.status === "paid" && redeemed) return <Link href={`/recharge?order=${order.id}`} className={`${buttonVariants({variant:"secondary",size:"sm"})} shrink-0`}>查看充值结果</Link>;
   if (order.status === "pending") {
     return (
@@ -125,12 +126,12 @@ function OrderAction({ order, onsiteRecharge, redeemed, smsReceived }: { order: 
       href={`/order/${order.id}`}
       className={`${buttonVariants({ variant: "secondary", size: "sm" })} shrink-0`}
     >
-      {order.card_id ? "查看卡密" : "查看订单"}
+      {!order.card_id ? "查看订单" : mode === "card" ? "查看卡密" : mode === "service" ? "联系客服充值" : "查看订单"}
     </Link>
   );
 }
 
-function OrderRow({ order, onsiteRecharge, redeemed, smsReceived }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean }) {
+function OrderRow({ order, onsiteRecharge, redeemed, smsReceived, mode }: { order: AdminOrder; onsiteRecharge:boolean; redeemed:boolean; smsReceived:boolean; mode: DeliveryMode }) {
   return (
     <li>
       <Card className="flex flex-row items-center justify-between gap-4 p-4">
@@ -150,7 +151,7 @@ function OrderRow({ order, onsiteRecharge, redeemed, smsReceived }: { order: Adm
             订单号 {order.trade_order_id}
           </p>
         </div>
-        <OrderAction smsReceived={smsReceived} order={order} onsiteRecharge={onsiteRecharge} redeemed={redeemed} />
+        <OrderAction smsReceived={smsReceived} order={order} onsiteRecharge={onsiteRecharge} redeemed={redeemed} mode={mode} />
       </Card>
     </li>
   );

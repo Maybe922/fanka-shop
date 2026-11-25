@@ -45,7 +45,7 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
         </div>
         <h3 className="text-base font-semibold leading-6 tracking-tight"><Link href={`/products/${product.id}`} className="hover:text-accent">{product.name}</Link></h3>
         <p className="mt-2 line-clamp-2 min-h-10 whitespace-pre-line text-xs leading-5 text-muted">
-          {product.description || (contactOnly ? "联系人工客服，确认套餐与交付方式。" : "付款确认后自动发卡，使用指引随订单提供。")}
+          {product.description || (contactOnly ? "联系人工客服，确认套餐与交付方式。" : "付款后在本站充值或由客服开通，无需复制卡密。")}
         </p>
         <div className="mb-4 mt-5 flex items-end justify-between gap-3">
           <Price cents={product.price_cents} className="flex items-baseline text-[26px] font-semibold leading-none tracking-tight" symbolClassName="mr-1 text-sm text-muted" />

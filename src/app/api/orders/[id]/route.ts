@@ -1,4 +1,3 @@
-import {isSmsProduct} from "@/lib/sms/policy";
 import {receivedSmsIds} from "@/lib/sms/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getBuyer } from "@/lib/supabase/auth-server";
@@ -8,14 +7,16 @@ import {
   notifyProductSoldOutIfNeeded,
 } from "@/lib/alert";
 import type { OrderStatusPayload } from "@/lib/types";
-import { rechargeEnabled, rechargeProducts, redeemedOrderIds } from "@/lib/recharge/server";
+import { rechargeEnabled, redeemedOrderIds } from "@/lib/recharge/server";
+import { deliveryModeFor } from "@/lib/delivery";
 
 export const runtime = "nodejs";
 
 const ORDER_COLS =
   "id, cancelled_at, customer_disabled_at, status, card_id, product_id, expires_at, trade_order_id, user_id, payment_method";
 
-// Recharge products never expose their card secret, even while the channel is paused.
+// Only "card" delivery products return the secret to the buyer; recharge, SMS and
+// service (客服代充) products keep it server-side, even while a channel is paused.
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -93,8 +94,9 @@ export async function GET(
     try { redeemed = (await redeemedOrderIds(order.user_id,[order.id])).has(order.id); }
     catch { return Response.json({error:"充值结果暂时无法读取，请稍后重试"},{status:503,headers:{"Cache-Control":"private, no-store"}}); }
   }
-  const onsiteRecharge = redeemed || Boolean(rechargeProducts()[order.product_id]);
-  const onsiteSms=isSmsProduct(order.product_id);
+  const mode = deliveryModeFor(order.product_id, redeemed);
+  const onsiteRecharge = mode === "recharge";
+  const onsiteSms = mode === "sms";
   let smsReceived=false;
   if(onsiteSms && order.user_id && order.status === "paid") {
     try {smsReceived=(await receivedSmsIds(order.user_id,[order.id])).has(order.id);} catch {return Response.json({error:"接码状态暂不可用"},{status:503});}
@@ -104,7 +106,7 @@ export async function GET(
   if (order.status === "paid" && order.card_id) {
     const { data: card, error: cardError } = await supabase
       .from("cards")
-      .select(onsiteRecharge || onsiteSms ? "id" : "id,secret")
+      .select(mode === "card" ? "id,secret" : "id")
       .eq("id", order.card_id)
       .eq("order_id", order.id)
       .eq("product_id", order.product_id)
@@ -112,7 +114,7 @@ export async function GET(
       .single();
     if (cardError || !card) return Response.json({error:"支付已确认，订单交付信息暂不可用，请稍后重试或联系客服"},{status:503,headers:{"Cache-Control":"private, no-store"}});
     delivered = true;
-    if (!onsiteRecharge && !onsiteSms && "secret" in card) secret = card.secret as string;
+    if (mode === "card" && "secret" in card) secret = card.secret as string;
   }
 
   const { data: product } = await supabase
@@ -129,7 +131,7 @@ export async function GET(
   const payload: OrderStatusPayload = {
     redeemed,
     smsReceived,
-    deliveryMode: onsiteSms ? "sms" : onsiteRecharge ? "recharge" : "card",
+    deliveryMode: mode,
     delivered,
     rechargeAvailable: onsiteRecharge && rechargeEnabled() && Boolean(order.user_id),
     paymentState,

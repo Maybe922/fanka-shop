@@ -13,6 +13,7 @@ import { usdtEnabled } from "@/lib/bep20/server";
 import { trc20Enabled } from "@/lib/trc20/server";
 import { expireStaleOrders } from "@/lib/data";
 import { rechargeProducts } from "@/lib/recharge/server";
+import { deliveryModeFor } from "@/lib/delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export default async function CheckoutPage({
   }
 
   const onsiteRecharge = !product.contact_only && Boolean(rechargeProducts()[product.id]);
+  const serviceRecharge = !product.contact_only && deliveryModeFor(product.id) === "service";
 
   await expireStaleOrders();
   const { count } = await supabase
@@ -88,7 +90,7 @@ export default async function CheckoutPage({
         <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* 两列共用同一行起点，标题换行时仍保持顶部对齐。 */}
           <section aria-label="商品购买说明">
-            <CheckoutInfo onsiteSms={isSmsProduct(product.id)} onsiteRecharge={onsiteRecharge} contactOnly={product.contact_only} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
+            <CheckoutInfo onsiteSms={isSmsProduct(product.id)} onsiteRecharge={onsiteRecharge} serviceRecharge={serviceRecharge} contactOnly={product.contact_only} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
           </section>
 
           {/* 右：订单信息 */}

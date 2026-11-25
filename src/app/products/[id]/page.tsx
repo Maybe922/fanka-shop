@@ -10,6 +10,7 @@ import { Price } from "@/components/Price";
 import { getSeoProduct, productDescription } from "@/lib/catalog-seo";
 import { pageMetadata, SITE_URL, jsonLd } from "@/lib/seo";
 import { rechargeProducts } from "@/lib/recharge/server";
+import { deliveryModeFor } from "@/lib/delivery";
 import { usdtEnabled } from "@/lib/bep20/server";
 import { trc20Enabled } from "@/lib/trc20/server";
 import { responsiveStorageImage } from "@/lib/storage-image";
@@ -43,6 +44,7 @@ export default async function ProductPage({ params }: Props) {
   const url = `${SITE_URL}/products/${product.id}`;
   const image = productImageUrl(product.image_url);
   const onsiteRecharge = !product.contact_only && Boolean(rechargeProducts()[product.id]);
+  const serviceRecharge = !product.contact_only && deliveryModeFor(product.id) === "service";
   const structured = { "@context": "https://schema.org", "@graph": [
     { "@type": "Product", name: product.name, description: productDescription(product), sku: product.id, url, ...(image ? { image: [image] } : {}),
       ...(!product.contact_only ? { offers: { "@type": "Offer", url, priceCurrency: "CNY", price: (product.price_cents / 100).toFixed(2), availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", seller: { "@type": "Organization", name: "双吉AI" } } } : {}) },
@@ -64,7 +66,7 @@ export default async function ProductPage({ params }: Props) {
             alt={`${product.name} 商品封面`} decoding="async" width={640} height={360}
             className="aspect-video w-full rounded-2xl border border-border object-cover" />
         )}
-        <CheckoutInfo onsiteSms={isSmsProduct(product.id)} contactOnly={product.contact_only} onsiteRecharge={onsiteRecharge} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
+        <CheckoutInfo onsiteSms={isSmsProduct(product.id)} contactOnly={product.contact_only} onsiteRecharge={onsiteRecharge} serviceRecharge={serviceRecharge} usdtAvailable={usdtEnabled()} trc20Available={trc20Enabled()} />
       </div>
       <aside className="rounded-2xl border border-border bg-surface p-6 lg:sticky lg:top-20">
         <h2 className="text-sm font-medium text-muted">{product.contact_only ? "套餐参考价格" : "商品价格"}</h2>

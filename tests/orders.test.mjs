@@ -17,10 +17,13 @@ function loadModule(path, imports) {
   return exports;
 }
 
-function orderScenario({ status = "pending", overdue = false, paid = false, buyer = "buyer", cardOwner = "order", deliveryError = false, onsiteRecharge = false, channelEnabled = true, stockOut = false, redeemed = false, ledgerError = false, onsiteSms = false, smsReceived = false } = {}) {
+const CARD_PRODUCT = "3765c68f-93ff-4e73-b14c-0d5fe1c8f866"; // allowlisted: buyer sees the delivered account
+const PRO_PRODUCT = "43d4b7e5-b118-48e9-b53e-7c3921ac9dcc"; // not allowlisted: 客服代充
+
+function orderScenario({ productId = CARD_PRODUCT, status = "pending", overdue = false, paid = false, buyer = "buyer", cardOwner = "order", deliveryError = false, onsiteRecharge = false, channelEnabled = true, stockOut = false, redeemed = false, ledgerError = false, onsiteSms = false, smsReceived = false } = {}) {
   let order = {
     id: "order", status, payment_method: "wechat", card_id: status === "expired" || stockOut ? null : "card",
-    product_id: "product", trade_order_id: "trade", user_id: "buyer",
+    product_id: productId, trade_order_id: "trade", user_id: "buyer",
     expires_at: new Date(Date.now() + (overdue ? -60000 : 60000)).toISOString(),
   };
   const calls = [];
@@ -35,11 +38,11 @@ function orderScenario({ status = "pending", overdue = false, paid = false, buye
           calls.push(`read:${table}`);
           if (table === "orders") return { data: { ...order } };
           if (table === "cards") {
-            if (onsiteRecharge || redeemed || onsiteSms) assert.equal(columns, "id", "Do not even select the secret for onsite products");
+            if (onsiteRecharge || redeemed || onsiteSms || productId !== CARD_PRODUCT) assert.equal(columns, "id", "Do not even select the secret for non-card products");
             assert.equal(filters.status, "sold");
             assert.equal(filters.order_id, order.id);
             assert.equal(filters.product_id, order.product_id);
-            return { data: cardOwner === filters.order_id ? (onsiteRecharge ? {id:"card"} : {id:"card",secret:"TEST_SECRET"}) : null };
+            return { data: cardOwner === filters.order_id ? (columns === "id" ? {id:"card"} : {id:"card",secret:"TEST_SECRET"}) : null };
           }
           return { data: { name: "Test product" } };
         },
@@ -57,13 +60,18 @@ function orderScenario({ status = "pending", overdue = false, paid = false, buye
   };
   const route = loadModule("../src/app/api/orders/[id]/route.ts", {
     "@/lib/sms/policy": {isSmsProduct:()=>onsiteSms},
+    "@/lib/delivery": loadModule("../src/lib/delivery.ts", {
+      "server-only": {},
+      "@/lib/sms/policy": { isSmsProduct: () => onsiteSms },
+      "@/lib/recharge/server": { rechargeProducts: () => onsiteRecharge ? {[productId]:"chatgpt_card"} : {} },
+    }),
     "@/lib/sms/server": {receivedSmsIds:async()=>new Set(smsReceived?["order"]:[])},
     "next/server": { after() {} },
     "@/lib/supabase/server": { createServiceClient: () => supabase },
     "@/lib/supabase/auth-server": { getBuyer: async () => buyer ? { id: buyer } : null },
     "@/lib/xunhupay": { queryXunhuOrder: async () => { calls.push("query-payment"); return { paid }; } },
     "@/lib/alert": { notifyStockOutIfNeeded: async () => {}, notifyProductSoldOutIfNeeded: async () => {} },
-    "@/lib/recharge/server": { rechargeEnabled: () => channelEnabled, rechargeProducts: () => onsiteRecharge ? {product:"chatgpt_card"} : {}, redeemedOrderIds:async(user,ids)=>{assert.equal(user,"buyer");assert.deepEqual(ids,["order"]);if(ledgerError)throw Error("unavailable");return new Set(redeemed?["order"]:[]);} },
+    "@/lib/recharge/server": { rechargeEnabled: () => channelEnabled, rechargeProducts: () => onsiteRecharge ? {[productId]:"chatgpt_card"} : {}, redeemedOrderIds:async(user,ids)=>{assert.equal(user,"buyer");assert.deepEqual(ids,["order"]);if(ledgerError)throw Error("unavailable");return new Set(redeemed?["order"]:[]);} },
   });
   return {
     calls,
@@ -200,4 +208,17 @@ test("SMS orders expose actions and receipt status but never CDKs",async()=>{
   assert.equal(p.deliveryMode,"sms");assert.equal(p.secret,null);assert.equal(p.smsReceived,smsReceived);assert.equal(JSON.stringify(p).includes("TEST_SECRET"),false);
  }
  const r=await orderScenario({status:"paid",onsiteSms:true,buyer:"another"}).request();assert.equal(r.status,403);
+});
+
+test("service (客服代充) products such as Pro never select or return the card secret", async () => {
+  for (const productId of [PRO_PRODUCT, "00000000-0000-4000-8000-000000000000"]) {
+    const scenario = orderScenario({ productId, status: "paid" });
+    const response = await scenario.request();
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.deliveryMode, "service");
+    assert.equal(body.delivered, true);
+    assert.equal(body.secret, null);
+    assert.ok(!JSON.stringify(body).includes("TEST_SECRET"));
+  }
 });

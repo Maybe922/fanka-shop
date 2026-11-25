@@ -32,7 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               ))}
             </div>
           </div>
-          <Card className="gap-0 rounded-2xl border border-border bg-surface p-6 shadow-none sm:p-8">
+          <Card className="gap-0 rounded-2xl border border-border bg-surface p-6 sm:p-8">
             <span className="mb-5 flex size-10 items-center justify-center rounded-xl bg-surface-secondary"><KeyRound size={20} strokeWidth={1.6} aria-hidden="true" /></span>
             <h2 className="text-xl font-semibold tracking-tight">登录 / 注册</h2>
             <p className="mt-2 text-xs leading-6 text-muted">输入常用邮箱，我们会向你发送登录验证码。</p>

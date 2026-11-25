@@ -15,7 +15,7 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
   const contactOnly = product.contact_only;
   const soldOut = !contactOnly && product.stock < 1;
   return (
-    <Card className="store-product group gap-0 overflow-hidden rounded-2xl border border-border bg-surface p-0 shadow-none">
+    <Card className="store-product group gap-0 overflow-hidden rounded-2xl border border-border bg-surface p-0">
       <div className="relative overflow-hidden border-b border-separator bg-surface-secondary">
         {product.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element

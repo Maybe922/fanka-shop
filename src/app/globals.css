@@ -2,15 +2,16 @@
 @import "@heroui/styles";
 
 /* ──────────────────────────────────────────────────────────────
-   双吉AI — 暖中性色商店主题（HeroUI 变量覆盖）
-   米白底色 · 赤陶橙主色 · 等宽金额
+   双吉AI — 参考 coss ui（coss.com/ui）的视觉语言：
+   纯白 / 近黑中性色 · 半透明细边框 + 轻微底部阴影 · 紧凑控件
+   主色保留赤陶橙；组件行为仍由 HeroUI 负责，这里只改外观。
    ────────────────────────────────────────────────────────────── */
 @theme {
-  /* 中文走系统字重（零加载、原生清晰）；拉丁/数字交给 Plex Mono。 */
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    sans-serif;
-  --font-mono: var(--font-plex-mono), "SFMono-Regular", ui-monospace,
+  /* 拉丁字母与数字用 Inter，中文回落到系统字体（零额外加载）。 */
+  --font-sans: var(--font-inter), "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", ui-monospace,
     "Cascadia Code", Menlo, monospace;
 }
 
@@ -18,75 +19,106 @@
    暗色模式下压过 HeroUI 的 .dark 变量。始终由 <html> 上的类决定主题。 */
 .light,
 [data-theme="light"] {
-  /* 页面底：近白微暖；卡片纯白靠边框 + 浅影分层 */
-  --background: #faf9f6;
-  --foreground: #262720;
-  --surface: #ffffff;
-  --surface-secondary: #f2f1ed;
-  --surface-tertiary: #eae9e3;
-  --overlay: #ffffff;
+  /* 纯白页面，层次靠半透明边框和极轻的底部阴影，而不是底色差 */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.269 0 0); /* neutral-800 */
+  --surface: oklch(1 0 0);
+  --surface-secondary: oklch(0.977 0 0);
+  --surface-tertiary: oklch(0.955 0 0);
+  --overlay: oklch(1 0 0);
+
+  /* 中性填充（次级按钮、灰色徽标、进度条底）：黑色 4% 叠在白底上 */
+  --default: oklch(0 0 0 / 4%);
+  --default-foreground: var(--foreground);
 
   /* 品牌主色：赤陶橙；用于主要操作与重点链接 */
   --accent: #bc4825;
   --accent-foreground: oklch(0.99 0 0);
 
-  /* 成功/库存绿：深绿文字 + 淡薄荷底（#E3F7E8），压掉默认的荧光绿 */
-  --success: #1e7a45;
+  /* 状态色：实心用 600，浅底 = 500 的 8%，文字用 700（coss 的做法） */
+  --success: oklch(0.596 0.145 163.225);
   --success-foreground: oklch(0.99 0 0);
-  --success-soft: #e3f7e8;
-  --success-soft-foreground: #1e7a45;
+  --success-soft: oklch(0.696 0.17 162.48 / 10%);
+  --success-soft-foreground: oklch(0.508 0.118 165.612);
 
-  /* 警告黄同款降噪：深琥珀文字 + 淡杏黄底（待支付/已下架/草稿等） */
-  --warning: #9a5b13;
+  --warning: oklch(0.666 0.179 58.318);
   --warning-foreground: oklch(0.99 0 0);
-  --warning-soft: #faf0d9;
-  --warning-soft-foreground: #9a5b13;
+  --warning-soft: oklch(0.769 0.188 70.08 / 12%);
+  --warning-soft-foreground: oklch(0.555 0.163 48.998);
 
-  --muted: #6e7065;
-  --border: #e3e3db;
-  --separator: #eeeee7;
-  --surface-shadow: 0 1px 2px rgb(38 39 32 / 3%);
+  --danger: oklch(0.637 0.237 25.331);
+  --danger-foreground: oklch(0.99 0 0);
+  --danger-soft: oklch(0.637 0.237 25.331 / 8%);
+  --danger-soft-foreground: oklch(0.505 0.213 27.518);
 
-  /* 表单字段：白底 + 可见描边（白色页面上无边框会“消失”） */
+  --muted: color-mix(in oklab, oklch(0.556 0 0) 90%, black);
+  --border: oklch(0 0 0 / 8%);
+  --separator: oklch(0 0 0 / 6%);
+  --focus: oklch(0.708 0 0); /* neutral-400 */
+
+  /* 表单字段：白底 + 10% 黑描边 + 底部阴影 */
   --field-background: oklch(1 0 0);
-  --field-border: oklch(0.87 0.008 75);
+  --field-border: oklch(0 0 0 / 10%);
   --field-border-width: 1px;
+
+  --surface-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
+  --field-shadow: 0 1px 2px 0 oklch(0 0 0 / 5%);
+  --overlay-shadow: 0 0 0 1px oklch(0 0 0 / 8%),
+    0 10px 15px -3px oklch(0 0 0 / 6%), 0 4px 6px -4px oklch(0 0 0 / 6%);
+  /* 浅色只靠描边 + 底部阴影；暗色另用顶部高光（见下） */
+  --surface-edge: 0 0 #0000;
 
   --radius: 0.625rem;
   --field-radius: 0.625rem;
 }
 
-/* ── 暗色主题：暖近黑纸面，品牌橙不变，状态色提亮以保证暗底可读 ── */
+/* ── 暗色主题：近黑中性色，卡片只比底色亮一点，边框是白色 6% ── */
 .dark,
 [data-theme="dark"] {
-  --background: oklch(0.145 0.006 60);
-  --foreground: oklch(0.93 0.005 75);
+  --background: #161616;
+  --foreground: oklch(0.97 0 0); /* neutral-100 */
 
-  --surface: oklch(0.19 0.006 60);
-  --surface-secondary: oklch(0.225 0.006 60);
-  --surface-tertiary: oklch(0.25 0.006 60);
-  --overlay: oklch(0.21 0.006 60);
+  --surface: #1b1b1b;
+  --surface-secondary: #212121;
+  --surface-tertiary: #272727;
+  --overlay: #1d1d1d;
+
+  --default: oklch(1 0 0 / 5%);
+  --default-foreground: var(--foreground);
 
   --accent: #dc704a;
   --accent-foreground: #1d1511;
 
-  --success: #46b876;
-  --success-foreground: oklch(0.15 0.01 152);
-  --success-soft: #142d1e;
-  --success-soft-foreground: #5fce8d;
+  --success: oklch(0.696 0.17 162.48);
+  --success-foreground: oklch(0.15 0.02 163);
+  --success-soft: oklch(0.696 0.17 162.48 / 14%);
+  --success-soft-foreground: oklch(0.765 0.177 163.223);
 
-  --warning: #d99a3d;
-  --warning-foreground: oklch(0.15 0.01 75);
-  --warning-soft: #2d2312;
-  --warning-soft-foreground: #e2ab55;
+  --warning: oklch(0.769 0.188 70.08);
+  --warning-foreground: oklch(0.15 0.02 70);
+  --warning-soft: oklch(0.769 0.188 70.08 / 14%);
+  --warning-soft-foreground: oklch(0.828 0.189 84.429);
 
-  --muted: oklch(0.68 0.012 60);
-  --border: oklch(0.29 0.008 60);
-  --separator: oklch(0.26 0.007 60);
+  --danger: color-mix(in oklab, oklch(0.637 0.237 25.331) 90%, white);
+  --danger-foreground: oklch(0.99 0 0);
+  --danger-soft: oklch(0.637 0.237 25.331 / 14%);
+  --danger-soft-foreground: oklch(0.704 0.191 22.216);
 
-  --field-background: oklch(0.21 0.006 60);
-  --field-border: oklch(0.33 0.008 60);
+  --muted: color-mix(in oklab, oklch(0.556 0 0) 90%, white);
+  --border: oklch(1 0 0 / 7%);
+  --separator: oklch(1 0 0 / 5%);
+  --focus: oklch(0.556 0 0);
+
+  --field-background: #1b1b1b;
+  --field-border: oklch(1 0 0 / 9%);
   --field-border-width: 1px;
+
+  --surface-shadow: 0 1px 2px 0 oklch(0 0 0 / 24%);
+  --field-shadow: 0 1px 2px 0 oklch(0 0 0 / 24%);
+  --overlay-shadow: 0 0 0 1px oklch(1 0 0 / 8%),
+    0 10px 15px -3px oklch(0 0 0 / 40%), 0 4px 6px -4px oklch(0 0 0 / 40%);
+  /* 暗色下用顶部 1px 高光代替底部暗线 */
+  --surface-edge: inset 0 1px 0 0 oklch(1 0 0 / 4%);
 
   --radius: 0.625rem;
 }
@@ -122,18 +154,13 @@ body {
   color: var(--muted);
 }
 
-.button {
-  border-radius: var(--field-radius);
-}
-
 .store-product {
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 @media (hover: hover) {
   .store-product:hover {
-    border-color: color-mix(in srgb, var(--foreground) 24%, var(--border));
-    box-shadow: 0 6px 20px -10px rgb(38 39 32 / 18%);
+    border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
   }
 }
 
@@ -160,5 +187,124 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cta-arrow {
     transition: none;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────
+   coss 风格的组件外观。放在 components 层（排在 HeroUI 之后）：
+   能盖过 HeroUI 默认样式，但页面上写的 Tailwind 类依然优先。
+   ────────────────────────────────────────────────────────────── */
+@layer components {
+  /* 带边框的白色面板（Card 或 div.border.bg-surface）统一加轻阴影 */
+  .card:not(.card--transparent),
+  .border.bg-surface {
+    background-clip: padding-box;
+    box-shadow: var(--surface-shadow), var(--surface-edge);
+  }
+
+  .card:not(.card--transparent) {
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
+
+  /* 按钮：10px 圆角、1px 边框、紧凑高度 */
+  .button {
+    border: 1px solid transparent;
+    border-radius: var(--field-radius);
+    background-clip: padding-box;
+    font-weight: 500;
+  }
+
+  /* 主按钮：品牌色实心 + 顶部内高光 + 同色淡阴影 */
+  .button--primary {
+    border-color: var(--accent);
+    --button-bg-hover: color-mix(in oklab, var(--accent) 90%, white);
+    --button-bg-pressed: color-mix(in oklab, var(--accent) 92%, black);
+    box-shadow:
+      inset 0 1px 0 0 oklch(1 0 0 / 16%),
+      0 1px 2px 0 color-mix(in oklab, var(--accent) 24%, transparent);
+
+    &:active,
+    &[data-pressed="true"] {
+      box-shadow: inset 0 1px 0 0 oklch(0 0 0 / 8%);
+    }
+  }
+
+  /* 次级按钮 = coss 的 outline：白底、描边、轻阴影、深色文字 */
+  .button--secondary,
+  .button--outline {
+    border-color: var(--field-border);
+    --button-bg: var(--overlay);
+    --button-bg-hover: color-mix(in oklab, var(--overlay) 96%, var(--foreground) 4%);
+    --button-bg-pressed: color-mix(in oklab, var(--overlay) 94%, var(--foreground) 6%);
+    --button-fg: var(--foreground);
+    box-shadow: var(--field-shadow);
+  }
+
+  /* tertiary = coss 的 secondary：浅灰填充、无描边 */
+  .button--tertiary {
+    --button-bg: var(--default);
+    --button-bg-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+    --button-bg-pressed: color-mix(in oklab, var(--foreground) 9%, transparent);
+    --button-fg: var(--foreground);
+  }
+
+  .button--danger {
+    border-color: var(--danger);
+    box-shadow: inset 0 1px 0 0 oklch(1 0 0 / 16%),
+      0 1px 2px 0 color-mix(in oklab, var(--danger) 24%, transparent);
+  }
+
+  .button:disabled,
+  .button[data-disabled="true"],
+  .button[aria-disabled="true"] {
+    box-shadow: none;
+  }
+
+  /* 输入框：描边 + 底部阴影；聚焦时 3px 半透明光环（coss 的 ring/24） */
+  .input,
+  .textarea,
+  .search-field__group,
+  .select__trigger {
+    border-radius: var(--field-radius);
+  }
+
+  .input:focus,
+  .input[data-focused="true"],
+  .textarea:focus,
+  .textarea[data-focused="true"],
+  .search-field__group:focus-within,
+  .select__trigger[data-focus-visible="true"] {
+    border-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus) 24%, transparent);
+  }
+
+  /* 分段标签：外框 10px 圆角，选中块 6px 圆角 + 轻阴影 */
+  .tabs__list {
+    border-radius: var(--field-radius);
+  }
+
+  .tabs__tab,
+  .tabs__indicator {
+    border-radius: calc(var(--field-radius) - 0.25rem);
+  }
+
+  .tabs__indicator {
+    box-shadow: var(--surface-shadow), 0 0 0 1px var(--border);
+  }
+
+  /* 徽标：小圆角、中等字重 */
+  .chip {
+    border-radius: 0.375rem;
+    font-weight: 500;
+  }
+
+  /* 浮层：小一号圆角，阴影里自带 1px 描边 */
+  .popover {
+    border-radius: 0.75rem;
+  }
+
+  .modal__dialog {
+    border-radius: 1rem;
   }
 }

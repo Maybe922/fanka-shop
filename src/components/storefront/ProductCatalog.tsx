@@ -25,16 +25,16 @@ export function ProductCatalog({ products }: { products: PublicProduct[] }) {
     <Tabs selectedKey={category} onSelectionChange={(key) => setCategory(String(key))} className="gap-0">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <Tabs.ListContainer className="min-w-0">
-          <Tabs.List aria-label="商品购买方式" className="rounded-xl border border-border bg-surface-secondary/60 p-1">
+          <Tabs.List aria-label="商品购买方式" className="rounded-[10px] bg-default p-1">
             {categories.map(({ id, label }) => (
-              <Tabs.Tab key={id} id={id} className="h-9 rounded-lg px-4 text-xs">
-                {label}<Tabs.Indicator className="rounded-lg shadow-sm" />
+              <Tabs.Tab key={id} id={id} className="h-8 rounded-md px-4 text-xs">
+                {label}<Tabs.Indicator className="rounded-md" />
               </Tabs.Tab>
             ))}
           </Tabs.List>
         </Tabs.ListContainer>
         <SearchField aria-label="搜索商品" value={query} onChange={setQuery} className="w-full sm:w-64">
-          <SearchField.Group className="h-11 rounded-xl border border-border bg-surface shadow-none">
+          <SearchField.Group className="h-11 rounded-xl border border-border bg-surface">
             <SearchField.SearchIcon><Search aria-hidden="true" /></SearchField.SearchIcon>
             <SearchField.Input placeholder="搜索商品或套餐…" className="text-sm" />
             <SearchField.ClearButton aria-label="清除搜索" />

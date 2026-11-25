@@ -3,14 +3,18 @@ import { ChatLauncher } from "@/components/ChatLauncher";
 import { SITE_URL, HOME_TITLE, HOME_DESCRIPTION } from "@/lib/seo";
 import { Suspense } from "react";
 import { VisitTracker } from "@/components/analytics/VisitTracker";
-import { IBM_Plex_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 
-// 拉丁字 / 数字 / 价格 / 编号的签名字体 —— 等宽，呼应"卡密=密钥"主题。
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
+// 拉丁字母与数字用 Inter（中文回落系统字体）；价格 / 编号用 Geist Mono。与 coss ui 一致。
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
   display: "swap",
 });
 
@@ -38,7 +42,7 @@ export default function RootLayout({
     <html
       lang="zh-CN"
       data-theme="light"
-      className={`${plexMono.variable} light h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} light h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">

@@ -10,7 +10,7 @@ type Props = {
 
 /**
  * 金额展示：¥ 用中文字体（标准双横杠），数字用等宽字体（对齐好看）。
- * IBM Plex Mono 的 ¥ 只有一道横杠，直接放等宽里会"少一束"，故分开渲染。
+ * 等宽字体的 ¥ 常只有一道横杠，直接放等宽里会"少一束"，故分开渲染。
  */
 export function Price({ cents, className, symbolClassName }: Props) {
   return (

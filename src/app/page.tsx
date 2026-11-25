@@ -48,7 +48,7 @@ export default function Home() {
                 <a href="#products" className="inline-flex items-center gap-2 text-sm font-medium text-foreground underline decoration-border underline-offset-8 hover:decoration-accent">
                   浏览商品 <ArrowDown size={15} aria-hidden="true" />
                 </a>
-                <PurchaseDemo compact compactLabel="观看购买演示" />
+                <PurchaseDemo label="观看购买演示" />
               </div>
             </div>
             <aside className="hidden rounded-2xl border border-border bg-surface p-4 sm:p-5 lg:block" aria-label="自助购买流程">

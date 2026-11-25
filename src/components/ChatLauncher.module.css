@@ -33,3 +33,8 @@
   .launcher { width: 60px; height: 60px; right: max(14px, env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .launcher { transition: none; } }
+
+/* 购买演示打开时让出右下角（演示播放条在底部）。 */
+:global(html[data-demo-open]) .launcher {
+  display: none;
+}

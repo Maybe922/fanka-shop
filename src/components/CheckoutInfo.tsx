@@ -62,7 +62,7 @@ export function CheckoutInfo({ onsiteSms = false, contactOnly = false, onsiteRec
       <div className="rounded-2xl bg-surface-secondary/60 p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-medium text-muted">{contactOnly ? "购买流程" : onsiteRecharge ? "购买与充值流程" : "三步完成购买"}</h2>
-          {!contactOnly && <PurchaseDemo compact compactLabel="看完整教程" />}
+          {!contactOnly && <PurchaseDemo label="看完整教程" />}
         </div>
         <ol className="grid grid-cols-3 gap-3">
           {(contactOnly

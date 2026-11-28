@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import nodemailer from 'nodemailer';
+import { sendBrevoEmail } from './brevo-api.mjs';
 
 export const NOTICE_RECIPIENT = 'maybeeric173@gmail.com';
 
@@ -71,11 +72,12 @@ export function loadConfig() {
   const root = process.cwd();
   const tawk = parseEnv(readFileSync(path.join(root, '.env.tawk-notifications'), 'utf8'));
   const mail = parseEnv(readFileSync(path.join(root, '.env.local'), 'utf8'));
-  if (!tawk.TAWK_WEBHOOK_SECRET || !mail.BREVO_SMTP_USER || !mail.BREVO_SMTP_PASSWORD) {
+  if (!tawk.TAWK_WEBHOOK_SECRET || (!mail.BREVO_API_KEY && (!mail.BREVO_SMTP_USER || !mail.BREVO_SMTP_PASSWORD))) {
     throw Error('Configuration unavailable');
   }
   return {
     secret: tawk.TAWK_WEBHOOK_SECRET,
+    apiKey: mail.BREVO_API_KEY,
     smtpUser: mail.BREVO_SMTP_USER,
     smtpPassword: mail.BREVO_SMTP_PASSWORD,
     stateDir: path.resolve(root, '..', 'backups', 'fanka', 'tawk-notifications'),
@@ -83,6 +85,16 @@ export function loadConfig() {
 }
 
 export async function sendEmailNotice(notice, config, transportOverride) {
+  if (!transportOverride && config.apiKey) {
+    // HTTPS API: the server's provider blocks outbound SMTP ports.
+    return sendBrevoEmail({
+      apiKey: config.apiKey,
+      sender: { name: '双吉AI 客服提醒', email: 'login@auth.cngptplus.shop' },
+      to: NOTICE_RECIPIENT,
+      subject: '【双吉AI】有客户发起新咨询，请及时回复',
+      text: notice.text,
+    });
+  }
   const transport = transportOverride || nodemailer.createTransport({
     host: 'smtp-relay.brevo.com', port: 587, secure: false, requireTLS: true,
     auth: { user: config.smtpUser, pass: config.smtpPassword },

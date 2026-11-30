@@ -6,18 +6,31 @@ import { PackageOpen, Search, SearchX } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
 import type { PublicProduct } from "@/lib/types";
 
-const categories = [
-  { id: "all", label: "全部商品" },
-  { id: "self", label: "自助购买" },
-  { id: "contact", label: "客服定制" },
+// 首页目录按产品线分组：按商品名关键词归类，后台新建的「Gemini …」「ChatGPT …」商品会自动进对应目录；
+// 都不匹配的归到「其他」。没有商品的目录不显示。
+const productLines = [
+  { id: "chatgpt", label: "ChatGPT", match: /chat\s*gpt|\bgpt\b/i },
+  { id: "gemini", label: "Gemini", match: /gemini/i },
+  { id: "sms", label: "短信接码", match: /接码|短信/ },
 ] as const;
+
+function productLine(product: PublicProduct): string {
+  return productLines.find(({ match }) => match.test(product.name))?.id ?? "other";
+}
 
 export function ProductCatalog({ products }: { products: PublicProduct[] }) {
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const normalized = query.trim().toLocaleLowerCase();
+  const lineOf = new Map(products.map((product) => [product.id, productLine(product)]));
+  const categories = [
+    { id: "all", label: "全部商品", count: products.length },
+    ...[...productLines, { id: "other", label: "其他" }].map(({ id, label }) => ({
+      id, label, count: products.filter((product) => lineOf.get(product.id) === id).length,
+    })).filter(({ count }) => count > 0),
+  ];
   const filtered = products.filter((product) =>
-    (category === "all" || (category === "contact" ? product.contact_only : !product.contact_only)) &&
+    (category === "all" || lineOf.get(product.id) === category) &&
     `${product.name} ${product.description ?? ""}`.toLocaleLowerCase().includes(normalized),
   );
 
@@ -25,10 +38,10 @@ export function ProductCatalog({ products }: { products: PublicProduct[] }) {
     <Tabs selectedKey={category} onSelectionChange={(key) => setCategory(String(key))} className="gap-0">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <Tabs.ListContainer className="min-w-0">
-          <Tabs.List aria-label="商品购买方式" className="rounded-[10px] bg-default p-1">
-            {categories.map(({ id, label }) => (
-              <Tabs.Tab key={id} id={id} className="h-8 rounded-md px-4 text-xs">
-                {label}<Tabs.Indicator className="rounded-md" />
+          <Tabs.List aria-label="商品目录" className="rounded-[10px] bg-default p-1">
+            {categories.map(({ id, label, count }) => (
+              <Tabs.Tab key={id} id={id} className="h-8 whitespace-nowrap rounded-md px-3 text-xs sm:px-4">
+                {label}{" "}<span className="ml-1 font-mono text-[10px] text-muted">{count}</span><Tabs.Indicator className="rounded-md" />
               </Tabs.Tab>
             ))}
           </Tabs.List>

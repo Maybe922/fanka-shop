@@ -5,8 +5,8 @@ import { canonicalJson, parseSession, RECHARGE_WEEK_MS, type RechargeChoice, typ
 import { callProvider, type ProviderResult } from "@/lib/recharge/provider";
 
 export class RechargeError extends Error {
-  status: number;
-  constructor(message: string, status = 400) { super(message); this.status = status; }
+  status: number; code?: string;
+  constructor(message: string, status = 400, code?: string) { super(message); this.status = status; this.code = code; }
 }
 export function rechargeEnabled() { return process.env.HONGYUN_RECHARGE_ENABLED === "true" && Boolean(process.env.HONGYUN_API_KEY); }
 // Payment remains "paid"; only the confirmed recharge ledger determines redemption.
@@ -67,7 +67,8 @@ function databaseError(message: string, code?: string): never {
   if (message === "RECHARGE_CONTENT_CHANGED") throw new RechargeError("这笔订单已经绑定充值账号和提交内容，请查询原单或联系客服，不要换账号重充",409);
   if (code === "23505") throw new RechargeError("这张卡密已有充值记录，请联系客服核对原单",409);
   if (["RECHARGE_ORDER_NOT_ELIGIBLE","RECHARGE_CARD_NOT_DELIVERED"].includes(message)) throw new RechargeError("订单尚未支付发卡，或不属于当前账号",404);
-  if (message === "RECHARGE_NOT_FOUND") throw new RechargeError("该订单尚未提交本站充值",404);
+  // No ledger row: recharge_begin never committed, so the provider was never called for this order.
+  if (message === "RECHARGE_NOT_FOUND") throw new RechargeError("该订单尚未提交本站充值",404,"RECHARGE_NOT_FOUND");
   throw new RechargeError("充值记录暂时无法保存，请稍后查询原单，不要重复充值",503);
 }
 async function finish(row: RecordRow, result: ProviderResult): Promise<RechargeView> {

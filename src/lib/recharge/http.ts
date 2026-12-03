@@ -1,7 +1,10 @@
 import "server-only";
 import { RechargeError } from "@/lib/recharge/server";
 export const rechargeReply = (body: unknown,status=200) => Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
-export function rechargeFailure(e: unknown) { return rechargeReply({error:e instanceof RechargeError ? e.message : "充值服务暂不可用，请查询原单或联系客服"},e instanceof RechargeError ? e.status : 503); }
+export function rechargeFailure(e: unknown) {
+  if (!(e instanceof RechargeError)) return rechargeReply({error:"充值服务暂不可用，请查询原单或联系客服"},503);
+  return rechargeReply(e.code ? {error:e.message,code:e.code} : {error:e.message},e.status);
+}
 export async function readRechargeBody(req: Request): Promise<unknown> {
   if (!req.headers.get("content-type")?.startsWith("application/json")) throw new RechargeError("请求格式无效",415);
   const reader = req.body?.getReader();

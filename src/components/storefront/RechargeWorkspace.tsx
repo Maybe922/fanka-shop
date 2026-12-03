@@ -10,6 +10,11 @@ import { CustomerService } from "@/components/CustomerService";
 const stateLabels: Record<RechargeView["state"],string> = {
   submitting:"正在提交",pending:"排队中",processing:"充值中",unknown:"等待确认",retryable:"等待重试",blocked:"需要协助",succeeded:"已兑换",failed:"本次未成功",
 };
+// The submit returns once the channel accepts the order (the server caps its supplier call at
+// 12 s; ~2–3 s in practice). The recharge itself (often about a minute) is followed by polling,
+// so this only bounds a dead connection. On timeout the page checks the original order instead
+// of guessing, and only offers a resubmit when the server confirms nothing was created.
+const SUBMIT_TIMEOUT_MS=45000;
 async function jsonResponse(response: Response) {
   const data = await response.json();
   if(!response.ok) throw new Error(data.error ?? "服务暂不可用，请稍后重试");
@@ -78,6 +83,7 @@ function RechargeForm({order,onResult}:{order:RechargeChoice;onResult:(id:string
   const [error,setError]=useState("");
   const [record,setRecord]=useState(order.recharge);
   const [uncertain,setUncertain]=useState(false);
+  const [notice,setNotice]=useState("");
   const [waitUntil,setWaitUntil]=useState(0);
   const [now,setNow]=useState(()=>Date.now());
   const terminal=record?.confirmed && (record.state==="succeeded"||record.state==="failed");
@@ -99,9 +105,20 @@ function RechargeForm({order,onResult}:{order:RechargeChoice;onResult:(id:string
       let delay=15;
       try {
         const response=await fetch(`/api/recharge/orders/${order.id}`,{cache:"no-store"});
-        const value=await jsonResponse(response) as RechargeView;
+        const data=await response.json();
         if(!active)return;
+        // After an interrupted submit, a missing ledger row is a definite answer: the server writes the
+        // row before it calls the provider, so nothing was sent. Hand the form back for a resubmit;
+        // recharge_begin still dedupes if the interrupted request lands late.
+        if(!record&&response.status===404&&data?.code==="RECHARGE_NOT_FOUND"){
+          setUncertain(false);setConsent(false);setError("");
+          setNotice("本站已核对：上次提交没有生成充值单，也没有发送给充值通道，卡密未被使用。请再次核对账号，勾选确认后重新提交。");
+          return;
+        }
+        if(!response.ok)throw new Error(data?.error ?? "服务暂不可用，请稍后重试");
+        const value=data as RechargeView;
         setRecord(value);onResult(order.id,value);setUncertain(false);setError("");
+        if(value.state!=="retryable")setSession("");
         delay=value.nextPollSeconds;
         // The next render starts its timer from the server-enforced next_poll_at.
         return;
@@ -110,26 +127,30 @@ function RechargeForm({order,onResult}:{order:RechargeChoice;onResult:(id:string
         setError(e instanceof Error ? e.message : "查询暂不可用，请保留订单号联系客服");
       }
       if(attempts<20&&Date.now()<deadline)timer=setTimeout(poll,delay*1000);
-      else {setUncertain(false);setError("暂时无法确认充值结果，请保存订单号联系客服，不要重复充值");}
+      else {setUncertain(false);setSession("");setError("暂时无法确认充值结果，请保存订单号联系客服，不要重复充值");}
     }
     timer=setTimeout(poll,Math.min(record?.nextPollSeconds ?? 15,300)*1000);
     return()=>{active=false;clearTimeout(timer);};
   },[order.id,record,polling,onResult]);
 
   function preview() {
-    try {const parsed=parseSession(session);setEmail(parsed.email);setConsent(false);setError("");}
+    try {const parsed=parseSession(session);setEmail(parsed.email);setConsent(false);setError("");setNotice("");}
     catch(e){setError(e instanceof Error?e.message:"登录信息无效");}
   }
   async function submit() {
     if(busy||!consent||!email)return;
-    setBusy(true);setError("");
+    setBusy(true);setError("");setNotice("");
     let responseUncertain=true;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),SUBMIT_TIMEOUT_MS);
     try {
-      const response=await fetch(`/api/recharge/orders/${order.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session,confirmedEmail:email,consent:true})});
+      const response=await fetch(`/api/recharge/orders/${order.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session,confirmedEmail:email,consent:true}),signal:controller.signal});
       const data=await response.json();
       responseUncertain=response.status>=500;
       if(!response.ok) {
-        if(response.status>=500){setUncertain(true);setSession("");}
+        // Keep the Session in memory only until the status check settles, so a confirmed
+        // "never submitted" can be resubmitted without leaving the page.
+        if(response.status>=500)setUncertain(true);
         throw new Error(data.error??"提交暂不可用，请查询原单");
       }
       const result=data as RechargeView;
@@ -137,9 +158,11 @@ function RechargeForm({order,onResult}:{order:RechargeChoice;onResult:(id:string
       if(result.state!=="retryable")setSession("");
     }catch(e){
       // A disconnected browser cannot know whether the server sent the request.
-      if(responseUncertain){setUncertain(true);setSession("");}
-      setError(e instanceof Error?e.message:"网络中断，请查询原单，避免重复充值");
-    }finally{setBusy(false);}
+      if(responseUncertain)setUncertain(true);
+      // Network drops, our timeout and non-JSON gateway pages only carry browser wording;
+      // the status panel already says the original order is being checked.
+      setError(e instanceof Error&&e.name==="Error"?e.message:responseUncertain?"":"网络中断，请查询原单，避免重复充值");
+    }finally{clearTimeout(timer);setBusy(false);}
   }
 
   if(record||uncertain)return <Card className="overflow-hidden p-0">
@@ -162,6 +185,7 @@ function RechargeForm({order,onResult}:{order:RechargeChoice;onResult:(id:string
     <div className="p-6 sm:p-8">
       <h2 className="text-xl font-semibold">{email?"确认你的充值账号":"为你的 ChatGPT 账号充值"}</h2>
       <p className="mt-2 text-sm leading-7 text-muted">{email?"请仔细核对以下邮箱，提交后不能改成其他账号。":"卡密已从订单自动关联。请在同一浏览器登录要充值的 ChatGPT 账号，再复制完整登录信息。"}</p>
+      {notice&&<p role="status" className="mt-5 rounded-xl bg-warning/10 p-4 text-sm leading-7">{notice}</p>}
       {!email ? <>
         <a href="https://chatgpt.com/api/auth/session" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border px-4 py-3 text-sm hover:bg-surface-secondary">打开 ChatGPT 登录信息页面<ExternalLink size={14}/></a>
         <label htmlFor="recharge-session" className="mb-2 mt-6 block text-sm font-medium">完整 Session JSON</label>

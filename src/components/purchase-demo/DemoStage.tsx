@@ -170,8 +170,6 @@ function Login({ c }: { c: Ctx }) {
 function Checkout({ c }: { c: Ctx }) {
   const methods = [
     { id: "wechat" as const, label: "微信" },
-    { id: "usdt_bep20" as const, label: "USDT · BEP20" },
-    { id: "usdt_trc20" as const, label: "USDT · TRC20" },
   ];
   return (
     <div className="grid grid-cols-[1fr_340px] gap-8 px-12 pt-8">
@@ -185,7 +183,7 @@ function Checkout({ c }: { c: Ctx }) {
         </div>
         <div className="mt-5 rounded-2xl border border-border bg-surface p-5 text-[13px] leading-6 shadow-[var(--surface-shadow)]">
           <p className="text-xs text-muted">购买须知</p>
-          <p className="mt-2">支持微信扫码与 USDT 付款。付款确认后，在订单详情页查看交付内容与使用说明。</p>
+          <p className="mt-2">支持微信扫码付款。付款确认后，在订单详情页查看交付内容与使用说明。</p>
           <p className="mt-2 font-semibold">卡密一经发出不支持退款，请在下单前确认商品与充值方式。</p>
         </div>
       </div>
@@ -195,7 +193,7 @@ function Checkout({ c }: { c: Ctx }) {
         <p className="mt-4 flex items-center gap-1.5 text-xs font-medium"><TicketPercent size={14} />优惠码（选填）</p>
         <Field className="mt-2"><span className="text-muted">输入优惠码</span></Field>
         <p className="mb-2 mt-4 text-xs font-medium">支付方式</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {methods.map((m, i) => (
             <div key={m.id} data-demo-target={i === 0 ? "wechat" : undefined} className={cx("flex h-16 flex-col items-center justify-center gap-1 rounded-[10px] border text-[11px] font-medium", i === 0 ? "border-foreground/30 bg-[var(--overlay)] shadow-[var(--field-shadow)]" : "border-[var(--field-border)] text-muted", i === 0 && c.pressed("method") && "scale-[0.97]")}>
               <PaymentIcon method={m.id} />{m.label}

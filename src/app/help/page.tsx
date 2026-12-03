@@ -11,7 +11,7 @@ import { HelpCenter } from "@/components/storefront/HelpCenter";
 import { helpSections } from "@/components/storefront/help-content";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 
-export const metadata = pageMetadata(`购买、付款与充值使用指南 · ${site.name}`, "了解双吉AI的商品选购、邮箱登录、微信与USDT付款、订单查询、本站充值及售后处理流程。首次购买前请阅读商品适用条件与交付说明。", "/help");
+export const metadata = pageMetadata(`购买、付款与充值使用指南 · ${site.name}`, "了解双吉AI的商品选购、邮箱登录、微信付款、订单查询、本站充值及售后处理流程。首次购买前请阅读商品适用条件与交付说明。", "/help");
 
 const FLOW = ["选好商品", "邮箱登录", "完成付款", "立即充值"];
 

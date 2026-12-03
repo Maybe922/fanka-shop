@@ -105,9 +105,14 @@ test('recharge lifecycle against isolated PostgreSQL and mocked upstream', {skip
       assert.deepEqual(after,before);
       assert.equal(await scalar('select status from cards where id=$1',[before.card_id]),'sold');
       assert.equal((await listRechargeOrders(user,'history',0,orders[0])).items.some(o=>o.id===orders[0]),false);
-      assert.equal((await submit()).status,404); assert.equal((await poll()).status,404);assert.equal(calls.length,0);
+      assert.equal((await submit()).status,404);
+      const disabled=await poll();assert.equal(disabled.status,404);assert.equal((await disabled.json()).code,undefined,'a disabled order must not look resubmittable');
+      assert.equal(calls.length,0);
       await assert.rejects(db.query('select recharge_begin($1,$2,$3,$4,$5,$6,$7)',[orders[0],user,before.card_id,'a'.repeat(64),'b'.repeat(64),'chatgpt_card','test@example.invalid']),/ORDER_CUSTOMER_DISABLED/);
       assert.equal(await scalar('select count(*) from recharge_orders'),0);
+      // Before any submit there is no ledger row; the poll says so with a machine-readable code.
+      const missing=await poll(orders[1]);assert.equal(missing.status,404);
+      assert.deepEqual(await missing.json(),{error:'该订单尚未提交本站充值',code:'RECHARGE_NOT_FOUND'});assert.equal(calls.length,0);
       await submit(orders[1]);assert.equal(calls.length,1,'other orders still work');
       await assert.rejects(db.query('select disable_order_customer($1,$2)',['ORDER-1','refund']),/RECHARGE_REVIEW/);
       assert.equal(await scalar('select customer_disabled_at from orders where id=$1',[orders[1]]),null);

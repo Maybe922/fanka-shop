@@ -1,0 +1,185 @@
+/* 验证码输入（designbookmark「OTP Code」的 React 版）。
+   位置、宽度、圆角、颜色都由 OtpCode.tsx 每帧写入的几个 CSS 变量驱动：
+   .row 上：--n 格数、--m 收拢进度 0→1、--g 变绿进度 0→1
+   .box 上：--i 序号、--y 数字下落 px、--o 数字不透明度、--a 当前格高亮、--c 光标
+   颜色、字体、圆角全部取站点主题变量（globals.css / HeroUI），深浅色自动跟随。 */
+
+.root {
+  width: 100%;
+  max-width: 320px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.hint {
+  margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.hint b {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.row {
+  --m: 0;
+  --g: 0;
+  position: relative;
+  isolation: isolate; /* 让下面各格的阴影层统一垫在所有格子之下 */
+  width: 100%;
+  height: 56px;
+}
+
+.root[data-disabled] .row {
+  opacity: 0.5;
+}
+
+.box {
+  --y: 0;
+  --o: 1;
+  --a: 0;
+  --c: 0;
+  /* 格宽最多 48px，窄屏时按容器宽度缩小；间距 8px，收拢时变 0 */
+  --bw: min(48px, (100% - 8px * (var(--n) - 1)) / var(--n));
+  --gap: calc(8px * (1 - var(--m)));
+  /* 外侧圆角不变，相邻的内侧圆角随收拢变直角 */
+  --R: var(--field-radius, 0.625rem);
+  --r: calc(var(--R) * (1 - var(--m)));
+  /* 边框：常态 → 当前格（同站内输入框聚焦色）→ 成功绿 */
+  --edge: var(--field-border);
+  --edge-on: color-mix(in oklab, var(--foreground) 32%, transparent);
+  --ring: var(--focus);
+  --frame: color-mix(
+    in oklab,
+    var(--success) calc(var(--g) * 100%),
+    color-mix(in oklab, var(--edge-on) calc(var(--a) * 100%), var(--edge))
+  );
+
+  position: absolute;
+  top: 0;
+  left: calc(
+    (100% - var(--n) * var(--bw) - (var(--n) - 1) * var(--gap)) / 2 +
+      var(--i) * (var(--bw) + var(--gap))
+  );
+  width: calc(var(--bw) + var(--join) * (8px * var(--m) + 1px));
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--frame);
+  border-radius: var(--r);
+  background: color-mix(in oklab, var(--success) calc(var(--g) * 100%), var(--field-background));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) calc(var(--a) * 24%), transparent);
+  color: var(--foreground);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  will-change: left, width;
+}
+
+/* 输入框投影单独放一层、压在所有格子下面：格子合拢重叠时，
+   右边格子的投影不会落到左边格子上形成竖线。 */
+.box::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--field-shadow);
+  pointer-events: none;
+}
+
+.box[data-edge="first"] {
+  border-radius: var(--R) var(--r) var(--r) var(--R);
+}
+
+.box[data-edge="last"] {
+  border-radius: var(--r) var(--R) var(--R) var(--r);
+}
+
+/* 拼成一条时，格子之间的竖线淡出，看起来是一整个输入框 */
+.box:not([data-edge="last"]) {
+  border-right-color: color-mix(in oklab, var(--frame) calc((1 - var(--m)) * 100%), transparent);
+}
+
+.box:not([data-edge="first"]) {
+  border-left-color: color-mix(in oklab, var(--frame) calc((1 - var(--m)) * 100%), transparent);
+}
+
+.root[data-status="error"] .box {
+  --edge: color-mix(in oklab, var(--danger) 55%, transparent);
+  --edge-on: var(--danger);
+  --ring: var(--danger);
+}
+
+.digit {
+  display: block;
+  font-style: normal;
+  opacity: calc(var(--o) * (1 - var(--g)));
+  transform: translateY(calc(var(--y) * 1px));
+  will-change: transform, opacity;
+}
+
+.caret {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--foreground);
+  opacity: var(--c);
+}
+
+/* 真正接收输入的框：盖在格子上、完全透明 */
+.input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* ≥16px，iOS 聚焦时不会自动放大页面 */
+  opacity: 0;
+  cursor: text;
+}
+
+.input:read-only {
+  cursor: default;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.ok {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--success-foreground);
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ok svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

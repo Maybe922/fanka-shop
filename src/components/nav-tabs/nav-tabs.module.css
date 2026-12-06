@@ -1,0 +1,91 @@
+/* 导航栏分段链接（designbookmark「Tab Pill」的 React 版）。
+   外观沿用首页商品分类那排按钮：灰色底槽 + 白色小药丸 + 细边和轻阴影，
+   圆角外 10px、内 6px，颜色都取站点主题变量，深浅色自动跟随。
+   药丸的位置和宽度由 NavTabs.tsx 每帧写入。 */
+
+.track {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  padding: 4px;
+  border-radius: var(--field-radius, 0.625rem);
+  background: var(--default);
+  overflow-x: auto; /* 屏幕太窄放不下时可以左右滑，不会把导航挤出屏幕 */
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  border-radius: calc(var(--field-radius, 0.625rem) - 4px);
+  background: var(--segment);
+  box-shadow: var(--surface-shadow), 0 0 0 1px var(--border);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding-inline: 10px;
+  border-radius: calc(var(--field-radius, 0.625rem) - 4px);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 0.25s;
+  outline: none;
+}
+
+.tab:hover,
+.tab[data-selected] {
+  color: var(--foreground);
+}
+
+.tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tab[data-wide-only] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .tab {
+    padding-inline: 12px;
+  }
+}
+
+@media (min-width: 768px) {
+  .tab[data-wide-only] {
+    display: inline-flex;
+  }
+}
+
+/* 页面脚本还没跑起来时，先用静态底色标出当前页，避免一闪而过的空白 */
+.track:not([data-ready]) .tab[aria-current="page"] {
+  background: var(--segment);
+  box-shadow: var(--surface-shadow), 0 0 0 1px var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

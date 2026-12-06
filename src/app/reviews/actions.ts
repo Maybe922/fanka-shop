@@ -1,10 +1,11 @@
 "use server";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { reviewInput } from "@/lib/reviews/policy";
+import { reviewInput, reviewsEnabled } from "@/lib/reviews/policy";
 import { revalidatePath } from "next/cache";
 export type ReviewState = { error?: string; success?: boolean; eligible?: boolean };
 export async function submitReview(_previous: ReviewState, form: FormData): Promise<ReviewState> {
+  if (!reviewsEnabled()) return { error: "评价墙已关闭，暂不接收新评价" };
   const buyer = await getBuyer();
   if (!buyer) return { error: "请先登录，再提交评价" };
   if (form.get("consent") !== "on") return { error: "请确认公开评价及活动规则" };

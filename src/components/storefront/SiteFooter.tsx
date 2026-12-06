@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { site } from "@/lib/site";
+import { reviewsEnabled } from "@/lib/reviews/policy";
 
 export function SiteFooter() {
   return (
@@ -13,7 +14,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="页脚导航" className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-muted">
           <Link href="/" className="hover:text-foreground">商品目录</Link>
-          <Link href="/reviews" className="hover:text-foreground">用户评价墙</Link>
+          {reviewsEnabled() && <Link href="/reviews" className="hover:text-foreground">用户评价墙</Link>}
           <Link href="/orders" className="hover:text-foreground">我的订单</Link>
           <Link href="/help" className="inline-flex items-center gap-1 hover:text-foreground">帮助中心 <ArrowUpRight size={12} aria-hidden="true" /></Link>
         </nav>

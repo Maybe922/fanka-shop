@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MessageCircle, Gift, ArrowUpRight } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
@@ -6,11 +7,12 @@ import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { pageMetadata } from "@/lib/seo";
-import { REVIEW_CUTOFF, reviewPage } from "@/lib/reviews/policy";
+import { REVIEW_CUTOFF, reviewPage, reviewsEnabled } from "@/lib/reviews/policy";
 export const dynamic = "force-dynamic";
 export const metadata = pageMetadata("用户评价墙 · 双吉AI", "分享真实体验与建议。注册用户评价可参与黑五活动，抽取两位用户各获 ChatGPT Plus 一个月。", "/reviews");
 const date = (s: string) => new Date(s).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" });
 export default async function Reviews({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  if (!reviewsEnabled()) redirect("/"); // 评价墙已关闭：旧链接回到首页
   const page = reviewPage((await searchParams).page);
   const buyer = await getBuyer();
   const db = createServiceClient();

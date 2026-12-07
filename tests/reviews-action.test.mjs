@@ -11,7 +11,7 @@ registerHooks({resolve(s,c,next){
  if(s==='next/cache')return source('export function revalidatePath(p){globalThis.__reviewActionTest.revalidated.push(p)}');
  return next(s,c);
 }});
-const {submitReview}=await import('../src/app/reviews/actions.ts');
+const {submitReview}=await import('../src/app/(store)/reviews/actions.ts');
 function form(){const f=new FormData();f.set('nickname','访客');f.set('body','希望界面更易使用');f.set('consent','on');f.set('user_id','attacker');f.set('created_at','2000-01-01');f.set('eligible','true');return f;}
 test('closed wall refuses submissions without writing anything',async()=>{
  delete process.env.REVIEWS_ENABLED;state.buyer={id:'verified-id'};

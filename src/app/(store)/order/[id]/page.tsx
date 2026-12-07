@@ -1,7 +1,6 @@
 import { OrderDiscountSummary } from "@/components/coupons/OrderDiscountSummary";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SiteHeader } from "@/components/SiteHeader";
 import { OrderStatusView } from "@/components/OrderStatusView";
 import { createServiceClient } from "@/lib/supabase/server";
 import { rechargeProducts } from "@/lib/recharge/server";
@@ -39,7 +38,6 @@ export default async function OrderPage({
 
   return (
     <>
-      <SiteHeader />
       <main className="flex-1">
         <section className="mx-auto max-w-2xl px-5 py-16">
           <h1 className="text-2xl font-semibold tracking-tight">订单详情</h1>

@@ -1,7 +1,6 @@
 import { pageMetadata, jsonLd } from "@/lib/seo";
 import Link from "next/link";
 import { Fragment } from "react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { ContactBuyButton } from "@/components/ContactBuyButton";
 import { site } from "@/lib/site";
 import { PurchaseDemo } from "@/components/purchase-demo/PurchaseDemo";
@@ -30,7 +29,6 @@ const faqJsonLd = {
 export default function HelpPage() {
   return (
     <>
-      <SiteHeader />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(faqJsonLd) }} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 pb-20 pt-10 sm:pt-16 lg:max-w-4xl">
         <p className="text-sm font-medium text-accent">帮助中心</p>

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MessageCircle, Gift, ArrowUpRight } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { getBuyer } from "@/lib/supabase/auth-server";
@@ -23,7 +22,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
   // Request-time server rendering; database time alone determines eligibility.
   // eslint-disable-next-line react-hooks/purity
   const ended = Date.now() >= Date.parse(REVIEW_CUTOFF);
-  return <><SiteHeader /><main className="store-shell flex-1 py-10 sm:py-16">
+  return <><main className="store-shell flex-1 py-10 sm:py-16">
     <div className="mb-10 max-w-2xl"><p className="mb-4 text-xs font-semibold tracking-[0.2em] text-muted">COMMUNITY / 用户心声</p><h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">你的体验，值得被听见。</h1><p className="mt-5 text-sm leading-7 text-muted">欢迎每一位注册用户分享体验、提出建议。无需购买，也不必只说好话。</p></div>
     <section aria-label="黑五评价活动" className="mb-10 flex flex-col justify-between gap-6 rounded-3xl border border-accent/20 bg-accent/5 p-6 sm:flex-row sm:items-center sm:p-8">
       <div><p className="mb-3 flex items-center gap-2 text-xs font-semibold text-accent"><Gift size={16} />BLACK FRIDAY 2026 · {ended ? "参与已截止" : "评价有礼"}</p><h2 className="text-2xl font-semibold">2 位幸运用户，各获 Plus 一个月</h2><p className="mt-3 text-sm leading-7 text-muted">奖品为 ChatGPT Plus 一个月。北京时间 2026 年 11 月 27 日 23:59:59 前（含该秒）提交评价即可参与。</p></div>

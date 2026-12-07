@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { AccountCheck } from "@/components/storefront/AccountCheck";
 
@@ -10,5 +9,5 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export default function AccountCheckPage() {
-  return <><SiteHeader/><main id="main-content" className="flex-1"><AccountCheck/></main><SiteFooter/></>;
+  return <><main id="main-content" className="flex-1"><AccountCheck/></main><SiteFooter/></>;
 }

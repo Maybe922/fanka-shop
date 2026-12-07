@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { Card } from "@heroui/react";
 import { ContactBuyButton } from "@/components/ContactBuyButton";
-import { SiteHeader } from "@/components/SiteHeader";
 import { CheckoutOrderButton } from "@/components/CheckoutOrderButton";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -42,7 +41,6 @@ export default async function CheckoutPage({
   if (!product || !product.is_active) {
     return (
       <main className="flex-1">
-        <SiteHeader />
         <div className="mx-auto max-w-md px-5 py-24 text-center">
           <p className="text-base font-medium">商品不存在或已下架</p>
           <Link href="/" className="mt-4 inline-block text-sm text-accent">
@@ -66,7 +64,6 @@ export default async function CheckoutPage({
 
   return (
     <main className="flex-1">
-      <SiteHeader />
 
       <div className="mx-auto max-w-5xl px-5 py-10">
         <Link

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { pageMetadata, HOME_TITLE, HOME_DESCRIPTION, SITE_URL, jsonLd } from "@/lib/seo";
 export const metadata = pageMetadata(HOME_TITLE, HOME_DESCRIPTION, "/");
 import { ArrowDown, ArrowUpRight, Headphones, KeyRound, MousePointer2, Wallet } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { ProductCatalog } from "@/components/storefront/ProductCatalog";
 import { PurchaseDemo } from "@/components/purchase-demo/PurchaseDemo";
@@ -10,7 +9,7 @@ import { getPublicProducts } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 
-// 商品区单独作为异步组件：与 SiteHeader（登录态）并行渲染，不再串行等待商品查询。
+// 商品区单独作为异步组件：与布局里的 SiteHeader（登录态）并行渲染，不再串行等待商品查询。
 async function ProductListing() {
   const products = await getPublicProducts();
   return (
@@ -30,7 +29,6 @@ async function ProductListing() {
 export default function Home() {
   return (
     <>
-      <SiteHeader />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ "@context": "https://schema.org", "@type": "WebSite", name: "双吉AI", url: SITE_URL, inLanguage: "zh-CN" }) }} />
       <main id="main-content" className="flex-1">
         <section className="store-shell py-6 sm:py-8" aria-labelledby="store-heading">

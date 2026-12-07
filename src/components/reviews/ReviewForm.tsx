@@ -1,6 +1,6 @@
 "use client";
 import { useActionState } from "react";
-import { submitReview } from "@/app/reviews/actions";
+import { submitReview } from "@/app/(store)/reviews/actions";
 export function ReviewForm() {
   const [state, action, pending] = useActionState(submitReview, {});
   if (state.success) return <p role="status" className="rounded-xl bg-accent/10 p-5 leading-7 text-accent">{state.eligible ? "评价已发布，本期抽奖资格已记录。开奖后请关注本站公告。" : "评价已发布，感谢分享！本期活动已截止，本次评价不参与抽奖。"}</p>;

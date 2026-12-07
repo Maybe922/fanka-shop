@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@heroui/react";
 import { ArrowLeft, KeyRound, Mail, ReceiptText } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { LoginForm } from "./LoginForm";
@@ -18,7 +17,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   }
   return (
     <>
-      <SiteHeader />
       <main className="store-shell flex flex-1 items-center py-10 sm:py-20">
         <div className="mx-auto grid w-full max-w-4xl gap-10 lg:grid-cols-2 lg:items-center lg:gap-20">
           <div>

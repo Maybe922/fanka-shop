@@ -12,7 +12,7 @@ import {
   getPaidOrderStats,
   expireStaleOrders,
 } from "@/lib/data";
-import { signOut } from "@/app/login/actions";
+import { signOut } from "@/app/(store)/login/actions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { InventoryWorkspace } from "@/components/admin/InventoryWorkspace";
 import { TrafficOverview } from "@/components/admin/TrafficOverview";

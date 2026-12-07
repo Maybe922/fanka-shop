@@ -7,7 +7,7 @@ import { CustomerService } from "@/components/CustomerService";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getDisplayBuyer } from "@/lib/supabase/auth-server";
 import { isAdminEmail } from "@/lib/admin-auth";
-import { signOut } from "@/app/login/actions";
+import { signOut } from "@/app/(store)/login/actions";
 import { rechargeEnabled } from "@/lib/recharge/server";
 import { reviewsEnabled } from "@/lib/reviews/policy";
 import { NavTabs, type NavTab } from "@/components/nav-tabs/NavTabs";

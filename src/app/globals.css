@@ -158,6 +158,22 @@ body {
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
+/* 换页骨架：和导航药丸同一帧出现，用很短的淡入代替硬切。
+   React 至少让骨架停留约 300ms 才换成真内容（防止闪烁），所以这里不再额外延迟出现。 */
+.route-loading {
+  animation: route-loading-in 140ms ease-out both;
+}
+
+@keyframes route-loading-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-loading {
+    animation-duration: 1ms;
+  }
+}
+
 @media (hover: hover) {
   .store-product:hover {
     border-color: color-mix(in oklab, var(--foreground) 16%, transparent);

@@ -14,7 +14,7 @@ const hook=registerHooks({resolve(s,c,next){
  if(s==='@/lib/auth-email-policy')return {url:new URL('../src/lib/auth-email-policy.ts',import.meta.url).href,shortCircuit:true};
  return next(s,c);
 }});
-const {requestOtp}=await import('../src/app/login/actions.ts');
+const {requestOtp}=await import('../src/app/(store)/login/actions.ts');
 test('production entry cannot fail open on missing IP, captcha config or invalid challenge',async()=>{
  const old=process.env.NODE_ENV;process.env.NODE_ENV='production';
  assert.equal((await requestOtp('bad')).ok,false);

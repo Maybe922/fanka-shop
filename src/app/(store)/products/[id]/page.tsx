@@ -2,7 +2,6 @@ import {isSmsProduct} from "@/lib/sms/policy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button, buttonVariants } from "@heroui/react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/storefront/SiteFooter";
 import { ContactBuyButton } from "@/components/ContactBuyButton";
 import { CheckoutInfo } from "@/components/CheckoutInfo";
@@ -53,7 +52,7 @@ export default async function ProductPage({ params }: Props) {
       { "@type": "ListItem", position: 2, name: product.name, item: url },
     ] },
   ] };
-  return <><SiteHeader /><main className="store-shell flex-1 py-8 sm:py-12">
+  return <><main className="store-shell flex-1 py-8 sm:py-12">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />
     <nav aria-label="面包屑" className="mb-6 text-sm text-muted"><Link href="/" className="hover:text-accent">商品目录</Link><span aria-hidden="true"> / </span><span>{product.name}</span></nav>
     <h1 className="text-3xl font-semibold tracking-tight">{product.name}</h1>

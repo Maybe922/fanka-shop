@@ -2,7 +2,6 @@ import { OrderDiscountSummary } from "@/components/coupons/OrderDiscountSummary"
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { SiteHeader } from "@/components/SiteHeader";
 import { PayPanel } from "@/components/PayPanel";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -53,7 +52,6 @@ export default async function PayPage({
 
   return (
     <main className="flex-1">
-      <SiteHeader />
 
       <div className="mx-auto max-w-md px-5 py-12">
         <h1 className="text-center text-xl font-semibold tracking-tight">

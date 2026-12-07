@@ -3,7 +3,6 @@ import {receivedSmsIds} from "@/lib/sms/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card, Chip, buttonVariants } from "@heroui/react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { getBuyer } from "@/lib/supabase/auth-server";
 import { getMyOrders, expireStaleOrders } from "@/lib/data";
 import { Price } from "@/components/Price";
@@ -18,19 +17,20 @@ function formatTime(iso: string): string {
 }
 
 export default async function OrdersPage() {
-  const buyer = await getBuyer();
+  // 每次查询都要往返一趟数据库，互不依赖的就一起发：
+  // 校验登录与回收超时订单同时进行；回收完再读订单（保证状态最新）；接码/充值两项标记再一起查。
+  const [buyer] = await Promise.all([getBuyer(), expireStaleOrders()]);
   if (!buyer) redirect("/login?next=/orders");
 
-  // 先回收超时订单，保证状态最新。
-  await expireStaleOrders();
   const orders = await getMyOrders(buyer.id);
-  const smsReceived = await receivedSmsIds(buyer.id,orders.filter(o=>isSmsProduct(o.product_id)).map(o=>o.id));
   const rechargeMapping = rechargeProducts();
-  const redeemed = await redeemedOrderIds(buyer.id,orders.filter(o => o.status === "paid").map(o => o.id));
+  const [smsReceived, redeemed] = await Promise.all([
+    receivedSmsIds(buyer.id, orders.filter((o) => isSmsProduct(o.product_id)).map((o) => o.id)),
+    redeemedOrderIds(buyer.id, orders.filter((o) => o.status === "paid").map((o) => o.id)),
+  ]);
 
   return (
     <main className="flex-1">
-      <SiteHeader />
       <div className="mx-auto max-w-3xl px-5 py-12">
         <h1 className="text-2xl font-semibold tracking-tight">订单中心</h1>
         <p className="mt-1.5 text-sm text-muted">

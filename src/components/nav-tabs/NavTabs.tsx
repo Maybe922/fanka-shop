@@ -41,8 +41,8 @@ const MARK = {
   sky: "bg-sky-200/80 dark:bg-sky-400/25",
 } as const;
 
-// 药丸的两条边放在模块里而不是组件里：每个页面各自渲染一次 SiteHeader，
-// 换页时导航栏会重新挂载；弹簧留在这里，新页面的导航栏就能接着上一页的位置继续滑。
+// 药丸的两条边放在模块里而不是组件里：前台页面之间切换时导航栏留在布局里不动，
+// 但从后台等布局之外的页面回到前台时它会重新挂载；弹簧留在这里，新挂载的导航栏就能接着原来的位置继续滑。
 const edge = { a: createSpring(0), b: createSpring(0), shown: false, booted: false };
 
 function tune(s: Spring, [k, c]: readonly [number, number]) {

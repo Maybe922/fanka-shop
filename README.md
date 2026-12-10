@@ -57,32 +57,15 @@ TURNSTILE_SECRET_KEY=
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 
-# TG 远程补货（可选）：webhook 验签密钥，openssl rand -hex 32 生成（见下方章节）
-TELEGRAM_WEBHOOK_SECRET=
-
 # 运营告警 webhook（可选，与 TG 并存；支持 Server酱/PushPlus 等表单式地址）
 ALERT_WEBHOOK_URL=
 ```
 
 告警通道二选一或全配（配了哪个走哪个）。**大陆机房只有 `ALERT_WEBHOOK_URL` 打得通**，Telegram 出站会被墙。
 
-### TG 远程补货（可选）
+### 飞书订单/充值通知（VPS cron）
 
-配好上面三个 `TELEGRAM_*` 变量并部署后，注册 webhook（本地终端执行一次，域名换成你的）：
-
-```bash
-curl -s "https://api.telegram.org/bot<TOKEN>/setWebhook" \
-  -d "url=https://你的域名/api/telegram" \
-  -d "secret_token=<TELEGRAM_WEBHOOK_SECRET 的值>" \
-  -d "allowed_updates=[\"message\"]"
-```
-
-之后在 TG 里私聊机器人即可远程管库存：
-
-- `/list` — 查看商品与库存
-- `/add 序号`（或商品名），换行后粘贴卡密（每行一张）— 补货并重新武装售罄提醒
-
-安全设计：webhook 带 secret_token 验签、只响应你的 chat_id、**只进不出**（没有任何读出卡密的命令）；卡密入库后机器人会立刻删掉你发的原消息，聊天记录不留卡密。想关闭功能：`curl "https://api.telegram.org/bot<TOKEN>/deleteWebhook"`。
+付款成功、本站充值成功会推送到飞书群的自定义机器人（卡片消息，带签名校验）。这是服务器上每分钟跑一次的独立脚本 `scripts/feishu-notifications.mjs`，配置在单独的 `.env.feishu-notifications`，不影响下单和发卡。建机器人、配置、切换和运维见 [`docs/feishu-notifications.md`](docs/feishu-notifications.md)。
 
 ### 数据备份（VPS cron）
 

@@ -52,24 +52,29 @@ ADMIN_EMAILS=you@example.com
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
 
-# Telegram 补货/缺货提醒（推荐）：售罄、已付缺货时机器人私聊你
-# ⚠️ 大陆机房 VPS 出站到 api.telegram.org 会被墙，先 curl 验证连通性
-TELEGRAM_BOT_TOKEN=
-TELEGRAM_CHAT_ID=
+# 飞书群自定义机器人（推荐）：已付缺货、商品售罄、备份失败时推到飞书群
+FEISHU_WEBHOOK_URL=
+FEISHU_WEBHOOK_SECRET=
 
-# 运营告警 webhook（可选，与 TG 并存；支持 Server酱/PushPlus 等表单式地址）
+# 运营告警 webhook（可选，与飞书并存；支持 Server酱/PushPlus 等表单式地址）
 ALERT_WEBHOOK_URL=
 ```
 
-告警通道二选一或全配（配了哪个走哪个）。**大陆机房只有 `ALERT_WEBHOOK_URL` 打得通**，Telegram 出站会被墙。
+告警通道二选一或全配（配了哪个走哪个）。
 
-### 飞书订单/充值通知（VPS cron）
+### 飞书通知（店铺发给老板的消息都走飞书）
 
-付款成功、本站充值成功会推送到飞书群的自定义机器人（卡片消息，带签名校验）。这是服务器上每分钟跑一次的独立脚本 `scripts/feishu-notifications.mjs`，配置在单独的 `.env.feishu-notifications`，不影响下单和发卡。建机器人、配置、切换和运维见 [`docs/feishu-notifications.md`](docs/feishu-notifications.md)。
+所有发给店主的消息都推送到同一个飞书群的自定义机器人（卡片消息，带签名校验），发送逻辑在 `src/lib/feishu-webhook.mjs`：
+
+- 已付但缺货、商品售罄：网站进程实时发，读 `.env.local` 的 `FEISHU_WEBHOOK_*`。
+- 每日备份失败：`scripts/backup-supabase.mjs` 发，同样读 `.env.local`。
+- 付款成功、本站充值成功：服务器上每分钟跑一次的独立脚本 `scripts/feishu-notifications.mjs`，配置在单独的 `.env.feishu-notifications`，不影响下单和发卡。
+
+建机器人、配置、切换和运维见 [`docs/feishu-notifications.md`](docs/feishu-notifications.md)。
 
 ### 数据备份（VPS cron）
 
-卡密/订单是店的命根子。`scripts/backup-supabase.mjs` 用 service key 走 REST 把四张业务表全量导出为 gzip JSON（表结构在 `supabase/schema.sql`，git 已管），保留 7 天，失败时 Telegram 报警。在 VPS 上加 cron：
+卡密/订单是店的命根子。`scripts/backup-supabase.mjs` 用 service key 走 REST 把四张业务表全量导出为 gzip JSON（表结构在 `supabase/schema.sql`，git 已管），保留 7 天，失败时飞书报警。在 VPS 上加 cron：
 
 ```bash
 crontab -e

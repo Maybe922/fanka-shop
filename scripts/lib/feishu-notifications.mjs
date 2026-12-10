@@ -1,5 +1,8 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { feishuCard, signBody } from '../../src/lib/feishu-webhook.mjs';
+
+export { feishuResult, validWebhookUrl } from '../../src/lib/feishu-webhook.mjs';
 
 const ADMIN_URL = 'https://cngptplus.shop/admin?tab=orders';
 const PAGE_SIZE = 100;
@@ -20,51 +23,14 @@ export function notification(kind, row, order = row, productName = '') {
     text: lines.join('\n'), url: ADMIN_URL };
 }
 
-// Feishu custom group bot webhook: only https://open.feishu.cn (or Lark) hook URLs.
-export function validWebhookUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && ['open.feishu.cn', 'open.larksuite.com'].includes(url.host)
-      && /^\/open-apis\/bot\/v2\/hook\/[\w-]+$/.test(url.pathname) && !url.search && !url.hash;
-  } catch { return false; }
-}
-
 // The webhook URL is itself a credential: the ledger only keeps a fingerprint of it.
 export function recipientFingerprint(webhookUrl) {
   return `feishu:${createHash('sha256').update(webhookUrl).digest('hex').slice(0, 16)}`;
 }
 
-// Interactive card; product names go into plain_text, never lark_md, so they cannot inject markup.
 export function feishuMessage(event, secret = '', nowSeconds = Math.floor(Date.now() / 1000)) {
-  const body = { msg_type: 'interactive', card: {
-    config: { wide_screen_mode: true },
-    header: { template: event.kind === 'paid' ? 'green' : 'blue',
-      title: { tag: 'plain_text', content: event.title } },
-    elements: [
-      { tag: 'div', text: { tag: 'plain_text', content: event.text } },
-      { tag: 'action', actions: [{ tag: 'button', type: 'primary',
-        text: { tag: 'plain_text', content: '查看后台订单' }, url: event.url }] },
-    ],
-  } };
-  if (secret) {
-    // Signature check: base64(HmacSHA256(key = "{timestamp}\n{secret}", data = "")), sent in the body.
-    const timestamp = String(nowSeconds);
-    body.timestamp = timestamp;
-    body.sign = createHmac('sha256', `${timestamp}\n${secret}`).update('').digest('base64');
-  }
-  return body;
-}
-
-// Feishu answers most failures with HTTP 200 and a non-zero code in the body.
-const RATE_LIMITED = new Set([11232]);
-// Signature/timestamp, IP allowlist, keyword filter, unknown or removed hook, malformed request.
-const PERMANENT = new Set([19001, 19021, 19022, 19024, 9499]);
-export function feishuResult(status, data) {
-  const code = data?.code ?? data?.StatusCode;
-  if (status >= 200 && status < 300 && code === 0) return { ok: true };
-  if (status === 429 || RATE_LIMITED.has(code)) return { ok: false, code: 429, retryAfter: 60 };
-  return { ok: false, code: Number.isInteger(code) ? code : status,
-    permanent: PERMANENT.has(code) || [400, 401, 403, 404].includes(status) };
+  return signBody(feishuCard({ title: event.title, text: event.text, url: event.url, button: '查看后台订单',
+    template: event.kind === 'paid' ? 'green' : 'blue' }), secret, nowSeconds);
 }
 
 export function openLedger(filename) {

@@ -10,12 +10,13 @@
 //   35 4 * * * cd ~/fanka-shop && /usr/bin/node scripts/backup-supabase.mjs >> ~/backups/fanka/backup.log 2>&1
 // 可用环境变量覆盖：ENV_FILE（默认 ./.env.local）、BACKUP_ROOT（默认 ~/backups/fanka）
 //
-// 失败时会通过 Telegram 报警（读取同一个 .env.local 里的 TELEGRAM_* 配置）。
+// 失败时会通过飞书群机器人报警（读取同一个 .env.local 里的 FEISHU_WEBHOOK_URL / FEISHU_WEBHOOK_SECRET）。
 
 import { readFileSync, mkdirSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import os from "node:os";
+import { feishuCard, postFeishu } from "../src/lib/feishu-webhook.mjs";
 
 const ENV_FILE = process.env.ENV_FILE ?? path.resolve(".env.local");
 const BACKUP_ROOT =
@@ -35,22 +36,23 @@ function loadEnv(file) {
 }
 
 async function notifyFailure(env, message) {
-  const token = env.TELEGRAM_BOT_TOKEN;
-  const chatId = env.TELEGRAM_CHAT_ID;
   console.error(`[backup] FAILED: ${message}`);
-  if (!token || !chatId) return;
+  if (!env.FEISHU_WEBHOOK_URL) return;
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: `❌ 发卡站数据备份失败\n${message}\n请尽快检查 VPS 上的 backup.log。`,
+    const result = await postFeishu(
+      env.FEISHU_WEBHOOK_URL,
+      feishuCard({
+        title: "❌ 发卡站数据备份失败",
+        text: `${message}\n请尽快检查 VPS 上的 backup.log。`,
+        template: "red",
       }),
-      signal: AbortSignal.timeout(10_000),
-    });
+      env.FEISHU_WEBHOOK_SECRET ?? "",
+      10_000,
+    );
+    if (!result.ok) console.error(`[backup] 飞书报警被拒：feishu_${result.code}`);
   } catch {
     // 报警通道也挂了只能靠日志
+    console.error("[backup] 飞书报警发送失败");
   }
 }
 

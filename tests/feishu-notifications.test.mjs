@@ -137,3 +137,24 @@ test('only feishu hook URLs are accepted and the ledger never stores the URL', (
   assert.match(fingerprint, /^feishu:[0-9a-f]{16}$/);
   assert.ok(!fingerprint.includes('0a1b2c3d'));
 });
+
+test('shared sender: alert cards, URL guard, signed POST and HTTP-200 errors', async () => {
+  const { feishuCard, postFeishu } = await import('../src/lib/feishu-webhook.mjs');
+  const card = feishuCard({ title: '⚠️ 已付但缺货', text: '订单 FK-1', template: 'red' });
+  assert.equal(card.card.elements.length, 1);
+  assert.equal(card.card.header.template, 'red');
+  await assert.rejects(postFeishu('https://evil.example/open-apis/bot/v2/hook/x', card), /Invalid Feishu webhook URL/);
+  const hook = 'https://open.feishu.cn/open-apis/bot/v2/hook/abc-123';
+  const realFetch = globalThis.fetch; const calls = [];
+  try {
+    globalThis.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) });
+      return new Response(JSON.stringify(calls.length === 1 ? { code: 0 } : { code: 19021, msg: 'sign match fail' }), { status: 200 }); };
+    assert.deepEqual(await postFeishu(hook, card, 'SEC'), { ok: true });
+    assert.equal(calls[0].url, hook);
+    assert.ok(calls[0].body.sign && calls[0].body.timestamp);
+    assert.equal((await postFeishu(hook, card)).permanent, true);
+    assert.equal(calls[1].body.sign, undefined);
+    globalThis.fetch = async () => { throw Error(`connect failed ${hook}`); };
+    await assert.rejects(postFeishu(hook, card), error => !error.message.includes('abc-123'));
+  } finally { globalThis.fetch = realFetch; }
+});
